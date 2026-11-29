@@ -1,20 +1,20 @@
 import datetime as dt
+import itertools
 import requests
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-# 1. Konfigurace pro Kubovu Huť (ČHMÚ C1KHUT01)
 LAT, LON = 48.983, 13.773
 STATION_CODE = "C1KHUT01"
 
 now_utc = dt.datetime.now(dt.timezone.utc)
 start_24h = now_utc - dt.timedelta(hours=24)
-
-# Bezpečné sestavení základní URL pro Open Data ČHMÚ (odolné proti ořezání při kopírování)
 chmi_base = "/".join(("https:/", "opendata.chmi.cz", "meteorology", "climate", "now"))
 
-# 2. Dohledání přesného WSI identifikátoru stanice C1KHUT01 z metadat ČHMÚ
+def get_item(seq, idx):
+    return next(itertools.islice(seq, idx, idx + 1))
+
 station_wsi = None
 for d_off in (0, 1):
     m_date = (now_utc - dt.timedelta(days=d_off)).strftime("%Y%m%d")
@@ -25,17 +25,17 @@ for d_off in (0, 1):
             meta = r.json()
             for row in meta.get("data", {}).get("data", {}).get("values", ()):
                 if STATION_CODE in row:
-                    station_wsi = next(iter(row))
+                    station_wsi = get_item(row, 0)
                     break
         if station_wsi:
             break
-    except Exception as e:
-        print(f"Info metadata ({m_date}): {e}")
+    except Exception:
+        pass
 
-print(f"Nalezený WSI kód pro {STATION_CODE}: {station_wsi}")
+temp_records = list()
+hum_records = list()
+rain_records = list()
 
-# 3. Stažení naměřených dat ČHMÚ (včerejší a dnešní soubor)
-chmi_records = []
 if station_wsi:
     for day_offset in (1, 0):
         day_str = (now_utc - dt.timedelta(days=day_offset)).strftime("%Y%m%d")
@@ -49,75 +49,77 @@ if station_wsi:
                 idx_el = header.index("ELEMENT")
                 idx_val = header.index("VAL")
                 for r in data.get("data", {}).get("data", {}).get("values", ()):
-                    vals = tuple(r)
-                    if vals[idx_el] == "T":
-                        t_utc = pd.to_datetime(vals[idx_dt], utc=True)
+                    el = get_item(r, idx_el)
+                    if el in ("T", "H", "SRA10M"):
+                        t_utc = pd.to_datetime(get_item(r, idx_dt), utc=True)
                         if t_utc >= start_24h:
-                            chmi_records.append({
-                                "time": t_utc.tz_convert("Europe/Prague"),
-                                "temp_chmi": float(vals[idx_val])
-                            })
-            else:
-                print(f"Soubor {data_url} vrátil HTTP {resp.status_code}")
+                            t_local = t_utc.tz_convert("Europe/Prague")
+                            val_float = float(get_item(r, idx_val))
+                            if el == "T":
+                                temp_records.append({"time": t_local, "temp_chmi": val_float})
+                            elif el == "H":
+                                hum_records.append({"time": t_local, "hum_chmi": val_float})
+                            elif el == "SRA10M":
+                                rain_records.append({"time": t_local, "rain_chmi": val_float})
         except Exception as e:
-            print(f"Chyba při čtení {day_str}: {e}")
+            print(f"Chyba {day_str}: {e}")
 
-df_chmi = pd.DataFrame(chmi_records)
-if not df_chmi.empty:
-    df_chmi = df_chmi.drop_duplicates("time").sort_values("time")
-    print(f"Načteno {len(df_chmi)} měření z ČHMÚ.")
-else:
-    print("Pozor: Žádná měření z ČHMÚ nebyla načtena.")
+df_temp = pd.DataFrame(temp_records).drop_duplicates("time").sort_values("time") if temp_records else pd.DataFrame()
+df_hum = pd.DataFrame(hum_records).drop_duplicates("time").sort_values("time") if hum_records else pd.DataFrame()
+df_rain_h = pd.DataFrame(rain_records).drop_duplicates("time").set_index("time").resample("1h", label="right", closed="right").sum().reset_index() if rain_records else pd.DataFrame()
 
-# 4. Stažení předpovědi teploty (posledních 24 h + výhled 24 h) z Open-Meteo
-om_url = "/".join(("https:/", "api.open-meteo.com", "v1", "forecast"))
+om_url = "/".join(("https:/", "://open-meteo.com", "v1", "forecast"))
 om_params = {
     "latitude": LAT,
     "longitude": LON,
-    "hourly": "temperature_2m",
+    "hourly": "temperature_2m,relative_humidity_2m,precipitation",
     "past_hours": 24,
     "forecast_hours": 24,
     "timezone": "Europe/Prague",
 }
-om_data = requests.get(om_url, params=om_params, timeout=10).json()
-hourly = om_data.get("hourly", {})
+hourly = requests.get(om_url, params=om_params, timeout=10).json().get("hourly", {})
 
 df_pred = pd.DataFrame({
     "time": pd.to_datetime(hourly.get("time")).tz_localize("Europe/Prague"),
     "temp_pred": hourly.get("temperature_2m"),
+    "hum_pred": hourly.get("relative_humidity_2m"),
+    "rain_pred": hourly.get("precipitation"),
 })
 
-# 5. Vykreslení srovnávacího grafu
-plt.figure(figsize=(12, 6))
-plt.plot(
-    df_pred.get("time"),
-    df_pred.get("temp_pred"),
-    label="Předpověď (model Open-Meteo)",
-    color="#ff7f0e",
-    linestyle="--",
-    marker="o",
-    markersize=4,
-)
-
-if not df_chmi.empty:
-    plt.plot(
-        df_chmi.get("time"),
-        df_chmi.get("temp_chmi"),
-        label="Skutečnost (ČHMÚ Kubova Huť)",
-        color="#1f77b4",
-        linewidth=2.2,
-    )
-
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(12, 10), sharex=True, gridspec_kw={"height_ratios": (2, 1.3, 1)})
 now_local = pd.Timestamp.now(tz="Europe/Prague")
-plt.axvline(now_local, color="gray", linestyle=":", linewidth=1.5, label="Teď")
-plt.axhline(0, color="black", linewidth=0.8, alpha=0.4)
 
-plt.title(f"Kubova Huť ({STATION_CODE}) – Naměřená teplota vs. předpověď ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13)
-plt.ylabel("Teplota vzduchu (°C)")
-plt.grid(True, linestyle="--", alpha=0.5)
-plt.legend()
-plt.gca().xaxis.set_major_formatter(mdates.DateFormatter("%d.%m. %H:%M", tz=now_local.tz))
-plt.gcf().autofmt_xdate()
+ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty (Open-Meteo)", color="#ff7f0e", linestyle="--", marker="o", markersize=3.5)
+if not df_temp.empty:
+    ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
+ax1.axvline(now_local, color="gray", linestyle=":", linewidth=1.5, label="Teď")
+ax1.axhline(0, color="black", linewidth=0.8, alpha=0.4)
+ax1.set_title(f"Kubova Huť ({STATION_CODE}) – Teplota, vlhkost a srážky ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13)
+ax1.set_ylabel("Teplota (°C)")
+ax1.grid(True, linestyle="--", alpha=0.5)
+ax1.legend(loc="upper left")
+
+ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=3.5)
+if not df_hum.empty:
+    ax2.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
+ax2.axvline(now_local, color="gray", linestyle=":", linewidth=1.5)
+ax2.set_ylabel("Vlhkost (%)")
+ax2.set_ylim(0, 105)
+ax2.grid(True, linestyle="--", alpha=0.5)
+ax2.legend(loc="upper left")
+
+bar_width = pd.Timedelta(minutes=25)
+ax3.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
+if not df_rain_h.empty:
+    ax3.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky ČHMÚ (mm/h)", color="#1f77b4", alpha=0.85)
+ax3.axvline(now_local, color="gray", linestyle=":", linewidth=1.5)
+ax3.set_ylabel("Srážky (mm/h)")
+ax3.set_ylim(bottom=0)
+ax3.grid(True, linestyle="--", alpha=0.5)
+ax3.legend(loc="upper left")
+
+ax3.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m. %H:%M", tz=now_local.tz))
+fig.autofmt_xdate()
 plt.tight_layout()
-
 plt.savefig("kubova_hut_teploty.png", dpi=150)
+
