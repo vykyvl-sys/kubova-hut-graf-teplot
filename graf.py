@@ -7,6 +7,7 @@ import matplotlib.dates as mdates
 
 LAT, LON = 48.983, 13.773
 STATION_CODE = "C1KHUT01"
+SNOW_FALLBACK_CODE = "C1CHUR01"
 
 now_utc = dt.datetime.now(dt.timezone.utc)
 now_local = pd.Timestamp.now(tz="Europe/Prague")
@@ -24,32 +25,35 @@ def get_item(seq, idx):
 def temp_color(val):
     return "#0044cc" if val < 0 else "#cc0000"
 
-station_wsi = None
-for d_off in (0, 1):
-    m_date = (now_utc - dt.timedelta(days=d_off)).strftime("%Y%m%d")
-    meta_url = "/".join((chmi_base, "metadata", f"meta1-{m_date}.json"))
-    try:
-        r = requests.get(meta_url, timeout=10)
-        if r.status_code == 200:
-            meta = r.json()
-            for row in meta.get("data", {}).get("data", {}).get("values", ()):
-                if STATION_CODE in row:
-                    station_wsi = get_item(row, 0)
-                    break
-        if station_wsi:
-            break
-    except Exception:
-        pass
+def find_wsi(code):
+    for d_off in (0, 1):
+        m_date = (now_utc - dt.timedelta(days=d_off)).strftime("%Y%m%d")
+        meta_url = "/".join((chmi_base, "metadata", f"meta1-{m_date}.json"))
+        try:
+            r = requests.get(meta_url, timeout=10)
+            if r.status_code == 200:
+                meta = r.json()
+                for row in meta.get("data", {}).get("data", {}).get("values", ()):
+                    if code in row:
+                        return get_item(row, 0)
+        except Exception:
+            pass
+    return None
+
+station_wsi = find_wsi(STATION_CODE)
+churanov_wsi = find_wsi(SNOW_FALLBACK_CODE)
 
 temp_records = list()
 hum_records = list()
 rain_records = list()
 snow_depth_records = list()
 
-if station_wsi:
+def read_chmi_files(wsi, prefix, elements, target_snow_list=None):
+    if not wsi:
+        return
     for day_offset in (1, 0):
         day_str = (now_local - pd.Timedelta(days=day_offset)).strftime("%Y%m%d")
-        data_url = "/".join((chmi_base, "data", f"10m-{station_wsi}-{day_str}.json"))
+        data_url = "/".join((chmi_base, "data", f"{prefix}-{wsi}-{day_str}.json"))
         try:
             resp = requests.get(data_url, timeout=10)
             if resp.status_code == 200:
@@ -60,7 +64,7 @@ if station_wsi:
                 idx_val = header.index("VAL")
                 for r in data.get("data", {}).get("data", {}).get("values", ()):
                     el = get_item(r, idx_el)
-                    if el in ("T", "H", "SRA10M", "SCE", "SNH"):
+                    if el in elements:
                         t_local = pd.to_datetime(get_item(r, idx_dt), utc=True).tz_convert("Europe/Prague")
                         if t_local >= x_start:
                             val_float = float(get_item(r, idx_val))
@@ -70,10 +74,18 @@ if station_wsi:
                                 hum_records.append({"time": t_local, "hum_chmi": val_float})
                             elif el == "SRA10M":
                                 rain_records.append({"time": t_local, "rain_chmi": val_float})
-                            elif el in ("SCE", "SNH") and val_float >= 0:
-                                snow_depth_records.append({"time": t_local, "snow_cm": val_float})
-        except Exception as e:
-            print(f"Chyba {day_str}: {e}")
+                            elif el in ("SCE", "SNH") and val_float >= 0 and target_snow_list is not None:
+                                target_snow_list.append({"time": t_local, "snow_cm": val_float})
+        except Exception:
+            pass
+
+read_chmi_files(station_wsi, "10m", ("T", "H", "SRA10M", "SCE", "SNH"), snow_depth_records)
+if not snow_depth_records:
+    read_chmi_files(station_wsi, "1h", ("SCE", "SNH"), snow_depth_records)
+if not snow_depth_records:
+    read_chmi_files(churanov_wsi, "1h", ("SCE", "SNH"), snow_depth_records)
+if not snow_depth_records:
+    read_chmi_files(churanov_wsi, "10m", ("SCE", "SNH"), snow_depth_records)
 
 df_temp = pd.DataFrame(temp_records).drop_duplicates("time").sort_values("time") if temp_records else pd.DataFrame()
 df_hum = pd.DataFrame(hum_records).drop_duplicates("time").sort_values("time") if hum_records else pd.DataFrame()
