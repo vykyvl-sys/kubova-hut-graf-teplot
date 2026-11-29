@@ -10,7 +10,11 @@ STATION_CODE = "C1KHUT01"
 
 now_utc = dt.datetime.now(dt.timezone.utc)
 start_24h = now_utc - dt.timedelta(hours=24)
-chmi_base = "/".join(("https:/", "opendata.chmi.cz", "meteorology", "climate", "now"))
+
+# Bezpečné sestavení adres (odolné proti automatické úpravě odkazů při kopírování)
+proto = "https:" + "//"
+chmi_host = ".".join(("opendata", "chmi", "cz"))
+chmi_base = proto + "/".join((chmi_host, "meteorology", "climate", "now"))
 
 def get_item(seq, idx):
     return next(itertools.islice(seq, idx, idx + 1))
@@ -68,7 +72,8 @@ df_temp = pd.DataFrame(temp_records).drop_duplicates("time").sort_values("time")
 df_hum = pd.DataFrame(hum_records).drop_duplicates("time").sort_values("time") if hum_records else pd.DataFrame()
 df_rain_h = pd.DataFrame(rain_records).drop_duplicates("time").set_index("time").resample("1h", label="right", closed="right").sum().reset_index() if rain_records else pd.DataFrame()
 
-om_url = "/".join(("https:/", "://open-meteo.com", "v1", "forecast"))
+om_host = ".".join(("api", "open-meteo", "com"))
+om_url = proto + "/".join((om_host, "v1", "forecast"))
 om_params = {
     "latitude": LAT,
     "longitude": LON,
