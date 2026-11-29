@@ -137,7 +137,7 @@ for _, row in df_pred.iterrows():
 
 # Popisky skutečné teploty přímo na křivce ČHMÚ (každých 6 hodin + poslední aktuální hodnota)
 if not df_temp.empty:
-    last_row = df_temp.iloc[-1]
+    last_row = df_temp.tail(1).squeeze()
     t_last = last_row.get("time")
     v_last = float(last_row.get("temp_chmi"))
     ax1.annotate(
