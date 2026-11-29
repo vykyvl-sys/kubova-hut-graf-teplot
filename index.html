@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kubova Huť – Počasí</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 12px;
+      background-color: #121212;
+      color: #e0e0e0;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+      background: #ffffff;
+    }
+    .info {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #9e9e9e;
+    }
+  </style>
+</head>
+<body>
+  <img id="graf" alt="Graf počasí Kubova Huť">
+  <div class="info" id="cas">Načítání nejnovějšího grafu…</div>
+
+  <script>
+    function nactiGraf() {
+      const img = document.getElementById("graf");
+      const info = document.getElementById("cas");
+      // Přidání aktuálního času (?t=...) vždy obejde mezipaměť prohlížeče
+      img.src = "kubova_hut_teploty.png?t=" + Date.now();
+      const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+      info.textContent = "Zobrazeno v " + ted + " • Automatická obnova každých 5 minut";
+    }
+    nactiGraf();
+    setInterval(nactiGraf, 300000);
+  </script>
+</body>
+</html>
