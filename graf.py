@@ -109,13 +109,16 @@ ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_loc
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
 
-# 2. panel: Relativní vlhkost
+# 2. panel: Relativní vlhkost (60 % až 100 %, s pojistkou při poklesu pod 60 %)
 ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
+hum_min = float(df_pred.get("hum_pred").min())
 if not df_hum.empty:
     ax2.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
+    hum_min = min(hum_min, float(df_hum.get("hum_chmi").min()))
+
 ax2.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
 ax2.set_ylabel("Vlhkost (%)")
-ax2.set_ylim(0, 105)
+ax2.set_ylim(min(60, int(hum_min) - 2), 101)
 ax2.grid(True, linestyle="--", alpha=0.5)
 ax2.legend(loc="upper left")
 ax2.tick_params(axis="x", labelbottom=False)
