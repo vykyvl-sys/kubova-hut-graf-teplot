@@ -40,7 +40,6 @@ hum_records = list()
 rain_records = list()
 
 if station_wsi:
-    # Stažení dat za předvčerejšek (2), včerejšek (1) a dnešek (0)
     for day_offset in (2, 1, 0):
         day_str = (now_utc - dt.timedelta(days=day_offset)).strftime("%Y%m%d")
         data_url = "/".join((chmi_base, "data", f"10m-{station_wsi}-{day_str}.json"))
@@ -79,7 +78,7 @@ om_params = {
     "longitude": LON,
     "hourly": "temperature_2m,relative_humidity_2m,precipitation",
     "past_hours": 48,
-    "forecast_hours": 24,
+    "forecast_hours": 72,
     "timezone": "Europe/Prague",
 }
 hourly = requests.get(om_url, params=om_params, timeout=10).json().get("hourly", {})
@@ -91,40 +90,43 @@ df_pred = pd.DataFrame({
     "rain_pred": hourly.get("precipitation"),
 })
 
-# Mírně širší obrázek (14x10), aby 72hodinová osa zůstala přehledná
-fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(14, 10), sharex=True, gridspec_kw={"height_ratios": (2, 1.3, 1)})
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10), sharex=True, gridspec_kw={"height_ratios": (2, 1.3, 1)})
 now_local = pd.Timestamp.now(tz="Europe/Prague")
 
-ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty (Open-Meteo)", color="#ff7f0e", linestyle="--", marker="o", markersize=3)
+# 1. panel: Teplota
+ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty (Open-Meteo)", color="#ff7f0e", linestyle="--", marker="o", markersize=2.5)
 if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
-ax1.axvline(now_local, color="gray", linestyle=":", linewidth=1.5, label="Teď")
+ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 ax1.axhline(0, color="black", linewidth=0.8, alpha=0.4)
-ax1.set_title(f"Kubova Huť ({STATION_CODE}) – Posledních 48 h a výhled 24 h ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13)
+ax1.set_title(f"Kubova Huť ({STATION_CODE}) – 48 h zpět a 72 h dopředu ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13)
 ax1.set_ylabel("Teplota (°C)")
 ax1.grid(True, linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
 
-ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=3)
+# 2. panel: Relativní vlhkost
+ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
 if not df_hum.empty:
     ax2.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
-ax2.axvline(now_local, color="gray", linestyle=":", linewidth=1.5)
+ax2.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
 ax2.set_ylabel("Vlhkost (%)")
 ax2.set_ylim(0, 105)
 ax2.grid(True, linestyle="--", alpha=0.5)
 ax2.legend(loc="upper left")
 
+# 3. panel: Srážky
 bar_width = pd.Timedelta(minutes=25)
 ax3.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
 if not df_rain_h.empty:
     ax3.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky ČHMÚ (mm/h)", color="#1f77b4", alpha=0.85)
-ax3.axvline(now_local, color="gray", linestyle=":", linewidth=1.5)
+ax3.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
 ax3.set_ylabel("Srážky (mm/h)")
 ax3.set_ylim(bottom=0)
 ax3.grid(True, linestyle="--", alpha=0.5)
 ax3.legend(loc="upper left")
 
-ax3.xaxis.set_major_locator(mdates.HourLocator(interval=6))
+# Časová osa: popisky každých 6 hodin + zvýraznění půlnocí
+ax3.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
 ax3.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m. %H:%M", tz=now_local.tz))
 fig.autofmt_xdate()
 plt.tight_layout()
