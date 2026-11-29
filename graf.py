@@ -123,20 +123,19 @@ for _, row in df_pred.iterrows():
     t_pt = row.get("time")
     val_pt = float(row.get("temp_pred"))
     if t_pt > now_local + pd.Timedelta(hours=2) and t_pt.hour in (0, 6, 12, 18):
-        ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 7), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#b35900")
+        ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 8), textcoords="offset points", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=temp_color(val_pt))
 
 if not df_temp.empty:
     last_row = df_temp.tail(1).squeeze()
     t_last = last_row.get("time")
     v_last = float(last_row.get("temp_chmi"))
-    ax1.annotate(f"{v_last:.1f}°", xy=(t_last, v_last), xytext=(6, 4), textcoords="offset points", ha="left", va="bottom", fontsize=9.5, fontweight="bold", color="#0d47a1", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#1f77b4", alpha=0.85))
+    c_last = temp_color(v_last)
+    ax1.annotate(f"{v_last:.1f}°", xy=(t_last, v_last), xytext=(7, 4), textcoords="offset points", ha="left", va="bottom", fontsize=12, fontweight="bold", color=c_last, bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=c_last, lw=1.5, alpha=0.9))
     for _, row in df_temp.iterrows():
         t_pt = row.get("time")
         val_pt = float(row.get("temp_chmi"))
         if t_pt.minute == 0 and t_pt.hour in (0, 6, 12, 18) and abs((t_last - t_pt).total_seconds()) > 7200:
-            ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 7), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#0d47a1")
-
-ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
+            ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 8), textcoords="offset points", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=temp_color(val_pt))
 ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
 ax1.text(x_start + pd.Timedelta(minutes=30), 0.15, "0 °C", fontsize=8.5, color="#333333", alpha=0.8)
 ax1.set_ylim(y_min, y_max)
