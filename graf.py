@@ -99,7 +99,7 @@ if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 ax1.axhline(0, color="black", linewidth=0.8, alpha=0.4)
-ax1.set_title(f"Kubova Huť ({STATION_CODE}) – 48 h zpět a 72 h dopředu ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13, pad=22)
+ax1.set_title(f"Kubova Huť – {now_local.strftime('%d. %m. %Y %H:%M')}", fontsize=14, fontweight="bold", pad=22)
 ax1.set_ylabel("Teplota (°C)")
 ax1.grid(True, linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
