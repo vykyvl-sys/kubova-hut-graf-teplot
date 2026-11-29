@@ -38,6 +38,7 @@ for d_off in (0, 1):
 temp_records = list()
 hum_records = list()
 rain_records = list()
+snow_depth_records = list()
 
 if station_wsi:
     for day_offset in (2, 1, 0):
@@ -53,7 +54,7 @@ if station_wsi:
                 idx_val = header.index("VAL")
                 for r in data.get("data", {}).get("data", {}).get("values", ()):
                     el = get_item(r, idx_el)
-                    if el in ("T", "H", "SRA10M"):
+                    if el in ("T", "H", "SRA10M", "SCE"):
                         t_utc = pd.to_datetime(get_item(r, idx_dt), utc=True)
                         if t_utc >= start_48h:
                             t_local = t_utc.tz_convert("Europe/Prague")
@@ -64,19 +65,22 @@ if station_wsi:
                                 hum_records.append({"time": t_local, "hum_chmi": val_float})
                             elif el == "SRA10M":
                                 rain_records.append({"time": t_local, "rain_chmi": val_float})
+                            elif el == "SCE" and val_float >= 0:
+                                snow_depth_records.append({"time": t_local, "snow_cm": val_float})
         except Exception as e:
             print(f"Chyba {day_str}: {e}")
 
 df_temp = pd.DataFrame(temp_records).drop_duplicates("time").sort_values("time") if temp_records else pd.DataFrame()
 df_hum = pd.DataFrame(hum_records).drop_duplicates("time").sort_values("time") if hum_records else pd.DataFrame()
 df_rain_h = pd.DataFrame(rain_records).drop_duplicates("time").set_index("time").resample("1h", label="right", closed="right").sum().reset_index() if rain_records else pd.DataFrame()
+df_snow_cm = pd.DataFrame(snow_depth_records).drop_duplicates("time").sort_values("time") if snow_depth_records else pd.DataFrame()
 
 om_host = ".".join(("api", "open-meteo", "com"))
 om_url = proto + "/".join((om_host, "v1", "forecast"))
 om_params = {
     "latitude": LAT,
     "longitude": LON,
-    "hourly": "temperature_2m,relative_humidity_2m,precipitation",
+    "hourly": "temperature_2m,relative_humidity_2m,precipitation,snowfall",
     "past_hours": 48,
     "forecast_hours": 72,
     "timezone": "Europe/Prague",
@@ -88,9 +92,10 @@ df_pred = pd.DataFrame({
     "temp_pred": hourly.get("temperature_2m"),
     "hum_pred": hourly.get("relative_humidity_2m"),
     "rain_pred": hourly.get("precipitation"),
+    "snow_pred": hourly.get("snowfall"),
 })
 
-fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1)})
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 now_local = pd.Timestamp.now(tz="Europe/Prague")
 
 # 1. panel: Teplota
@@ -104,12 +109,11 @@ ax1.set_ylabel("Teplota (°C)")
 ax1.grid(True, linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
 
-# Hodiny přímo pod horním grafem teploty (00, 06, 12, 18)
 ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
 
-# 2. panel: Relativní vlhkost (60 % až 100 %, s pojistkou při poklesu pod 60 %)
+# 2. panel: Relativní vlhkost
 ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
 hum_min = float(df_pred.get("hum_pred").min())
 if not df_hum.empty:
@@ -123,7 +127,7 @@ ax2.grid(True, linestyle="--", alpha=0.5)
 ax2.legend(loc="upper left")
 ax2.tick_params(axis="x", labelbottom=False)
 
-# 3. panel: Srážky
+# 3. panel: Srážky (mm/h) + Sněžení (cm/h) + Skutečná výška sněhu ČHMÚ (cm)
 bar_width = pd.Timedelta(minutes=25)
 ax3.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
 if not df_rain_h.empty:
@@ -132,10 +136,28 @@ ax3.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
 ax3.set_ylabel("Srážky (mm/h)")
 ax3.set_ylim(bottom=0)
 ax3.grid(True, linestyle="--", alpha=0.5)
-ax3.legend(loc="upper left")
 ax3.tick_params(axis="x", labelbottom=False)
 
-# Svislé půlnoční čáry a tučné datum nad horním okrajem grafu pro každý den
+# Pravá osa v dolním panelu pro sníh (cm)
+ax3_snow = ax3.twinx()
+ax3_snow.fill_between(df_pred.get("time"), df_pred.get("snow_pred"), color="#00bfff", alpha=0.28, step="mid", label="Předpověď sněžení (cm/h)")
+ax3_snow.plot(df_pred.get("time"), df_pred.get("snow_pred"), color="#009acd", linewidth=1.3, drawstyle="steps-mid")
+
+snow_top = max(5.0, float(df_pred.get("snow_pred").max()) * 1.2)
+if not df_snow_cm.empty:
+    ax3_snow.plot(df_snow_cm.get("time"), df_snow_cm.get("snow_cm"), label="Výška sněhu ČHMÚ (cm)", color="#003366", linewidth=2.4)
+    snow_top = max(snow_top, float(df_snow_cm.get("snow_cm").max()) * 1.2)
+
+ax3_snow.set_ylabel("Sníh (cm / cm/h)", color="#004c80")
+ax3_snow.tick_params(axis="y", colors="#004c80")
+ax3_snow.set_ylim(bottom=0, top=snow_top)
+
+# Společná legenda pro srážky i sníh
+h1, l1 = ax3.get_legend_handles_labels()
+h2, l2 = ax3_snow.get_legend_handles_labels()
+ax3.legend(h1 + h2, l1 + l2, loc="upper left")
+
+# Svislé půlnoční čáry a tučné datum nad horním okrajem grafu
 t_min = df_pred.get("time").min()
 t_max = df_pred.get("time").max()
 for ax in (ax1, ax2, ax3):
