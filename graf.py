@@ -99,12 +99,12 @@ if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 ax1.axhline(0, color="black", linewidth=0.8, alpha=0.4)
-ax1.set_title(f"Kubova Huť ({STATION_CODE}) – 48 h zpět a 72 h dopředu ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13)
+ax1.set_title(f"Kubova Huť ({STATION_CODE}) – 48 h zpět a 72 h dopředu ({now_local.strftime('%d. %m. %Y %H:%M')})", fontsize=13, pad=22)
 ax1.set_ylabel("Teplota (°C)")
 ax1.grid(True, linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
 
-# Hodiny přímo pod horním grafem teploty
+# Hodiny přímo pod horním grafem teploty (00, 06, 12, 18)
 ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
@@ -130,18 +130,19 @@ ax3.set_ylabel("Srážky (mm/h)")
 ax3.set_ylim(bottom=0)
 ax3.grid(True, linestyle="--", alpha=0.5)
 ax3.legend(loc="upper left")
+ax3.tick_params(axis="x", labelbottom=False)
 
-# Dole pod srážkami jen čisté datum u každého dne (v poledne, aby bylo uprostřed dne)
-ax3.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
-ax3.xaxis.set_minor_locator(mdates.HourLocator(byhour=(12,), tz=now_local.tz))
-ax3.xaxis.set_minor_formatter(mdates.DateFormatter("%d. %m.", tz=now_local.tz))
-ax3.tick_params(axis="x", which="major", labelbottom=False)
-ax3.tick_params(axis="x", which="minor", length=0, labelsize=10, pad=6)
-
-# Svislé zesílené čáry o půlnoci pro přehledné oddělení dnů
+# Svislé půlnoční čáry a tučné datum nad horním okrajem grafu pro každý den
+t_min = df_pred.get("time").min()
+t_max = df_pred.get("time").max()
 for ax in (ax1, ax2, ax3):
-    for t_midnight in pd.date_range(df_pred.get("time").min().floor("D"), df_pred.get("time").max().ceil("D"), freq="1D"):
-        ax.axvline(t_midnight, color="black", linestyle="-", linewidth=0.9, alpha=0.25)
+    for t_midnight in pd.date_range(t_min.floor("D"), t_max.ceil("D"), freq="1D"):
+        ax.axvline(t_midnight, color="black", linestyle="-", linewidth=1.0, alpha=0.3)
+
+for t_day in pd.date_range(t_min.floor("D"), t_max.floor("D"), freq="1D"):
+    t_noon = t_day + pd.Timedelta(hours=12)
+    if t_min <= t_noon <= t_max:
+        ax1.text(t_noon, 1.02, t_day.strftime("%d. %m."), transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
 
 plt.tight_layout()
 plt.savefig("kubova_hut_teploty.png", dpi=150)
