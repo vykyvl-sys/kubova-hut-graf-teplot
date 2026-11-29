@@ -95,8 +95,11 @@ df_pred = pd.DataFrame({
     "snow_pred": hourly.get("snowfall"),
 })
 
-fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 now_local = pd.Timestamp.now(tz="Europe/Prague")
+x_start = now_local - pd.Timedelta(hours=48)
+x_end = now_local + pd.Timedelta(hours=72)
+
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 
 # 1. panel: Teplota
 ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty (Open-Meteo)", color="#ff7f0e", linestyle="--", marker="o", markersize=2.5)
@@ -127,7 +130,7 @@ ax2.grid(True, linestyle="--", alpha=0.5)
 ax2.legend(loc="upper left")
 ax2.tick_params(axis="x", labelbottom=False)
 
-# 3. panel: Srážky (mm/h) + Sněžení (cm/h) + Skutečná výška sněhu ČHMÚ (cm)
+# 3. panel: Srážky + Sníh
 bar_width = pd.Timedelta(minutes=25)
 ax3.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
 if not df_rain_h.empty:
@@ -138,7 +141,6 @@ ax3.set_ylim(bottom=0)
 ax3.grid(True, linestyle="--", alpha=0.5)
 ax3.tick_params(axis="x", labelbottom=False)
 
-# Pravá osa v dolním panelu pro sníh (cm)
 ax3_snow = ax3.twinx()
 ax3_snow.fill_between(df_pred.get("time"), df_pred.get("snow_pred"), color="#00bfff", alpha=0.28, step="mid", label="Předpověď sněžení (cm/h)")
 ax3_snow.plot(df_pred.get("time"), df_pred.get("snow_pred"), color="#009acd", linewidth=1.3, drawstyle="steps-mid")
@@ -152,22 +154,23 @@ ax3_snow.set_ylabel("Sníh (cm / cm/h)", color="#004c80")
 ax3_snow.tick_params(axis="y", colors="#004c80")
 ax3_snow.set_ylim(bottom=0, top=snow_top)
 
-# Společná legenda pro srážky i sníh
 h1, l1 = ax3.get_legend_handles_labels()
 h2, l2 = ax3_snow.get_legend_handles_labels()
 ax3.legend(h1 + h2, l1 + l2, loc="upper left")
 
-# Svislé půlnoční čáry a tučné datum nad horním okrajem grafu
-t_min = df_pred.get("time").min()
-t_max = df_pred.get("time").max()
-for ax in (ax1, ax2, ax3):
-    for t_midnight in pd.date_range(t_min.floor("D"), t_max.ceil("D"), freq="1D"):
-        ax.axvline(t_midnight, color="black", linestyle="-", linewidth=1.0, alpha=0.3)
+# Přesné oříznutí vodorovné osy bez prázdného okraje vlevo
+ax1.set_xlim(x_start, x_end)
 
-for t_day in pd.date_range(t_min.floor("D"), t_max.floor("D"), freq="1D"):
-    t_noon = t_day + pd.Timedelta(hours=12)
-    if t_min <= t_noon <= t_max:
-        ax1.text(t_noon, 1.02, t_day.strftime("%d. %m."), transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
+# Svislé půlnoční čáry a tučné datum nad horním okrajem grafu
+for ax in (ax1, ax2, ax3):
+    for t_midnight in pd.date_range(x_start.floor("D"), x_end.ceil("D"), freq="1D"):
+        if x_start <= t_midnight <= x_end:
+            ax.axvline(t_midnight, color="black", linestyle="-", linewidth=1.0, alpha=0.3)
+
+for t_day in pd.date_range(x_start.floor("D"), x_end.floor("D"), freq="1D"):
+    t_mid = max(x_start, t_day) + (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) / 2
+    if (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) >= pd.Timedelta(hours=6):
+        ax1.text(t_mid, 1.02, t_day.strftime("%d. %m."), transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
 
 plt.tight_layout()
 plt.savefig("kubova_hut_teploty.png", dpi=150)
