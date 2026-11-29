@@ -108,6 +108,10 @@ df_snow_cm = pd.DataFrame(snow_depth_records).drop_duplicates("time").sort_value
 df_wind = pd.DataFrame(wind_spd_records).drop_duplicates("time").sort_values("time") if wind_spd_records else pd.DataFrame()
 df_wdir = pd.DataFrame(wind_dir_records).drop_duplicates("time").sort_values("time") if wind_dir_records else pd.DataFrame()
 
+import json
+import os
+import time
+
 om_host = ".".join(("api", "open-meteo", "com"))
 om_url = proto + "/".join((om_host, "v1", "forecast"))
 om_params = {
@@ -119,17 +123,24 @@ om_params = {
     "forecast_hours": 72,
     "timezone": "Europe/Prague",
 }
-import time
+headers = {"User-Agent": "KubovaHutGraf/1.0"}
 
 hourly = {}
 for pokus in (1, 2, 3):
     try:
-        hourly = requests.get(om_url, params=om_params, timeout=30).json().get("hourly", {})
-        if hourly:
-            break
+        resp_om = requests.get(om_url, params=om_params, headers=headers, timeout=25)
+        if resp_om.status_code == 200:
+            hourly = resp_om.json().get("hourly", {})
+            if hourly and hourly.get("time"):
+                with open("predpoved_zaloha.json", "w", encoding="utf-8") as f:
+                    json.dump(hourly, f)
+                break
     except Exception:
         time.sleep(3)
 
+if (not hourly or not hourly.get("time")) and os.path.exists("predpoved_zaloha.json"):
+    with open("predpoved_zaloha.json", "r", encoding="utf-8") as f:
+        hourly = json.load(f)
 
 df_pred = pd.DataFrame({
     "time": pd.to_datetime(hourly.get("time")).tz_localize("Europe/Prague"),
@@ -142,6 +153,7 @@ df_pred = pd.DataFrame({
 })
 
 df_pred = df_pred.query("time >= @x_start")
+
 
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 11), sharex=True, gridspec_kw={"height_ratios": (2.1, 1.1, 1.3)})
 
