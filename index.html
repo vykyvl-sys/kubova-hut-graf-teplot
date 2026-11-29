@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Kubova Huť – Počasí</title>
   <style>
     body {
       margin: 0;
-      padding: 12px;
+      padding: 10px;
       background-color: #121212;
       color: #e0e0e0;
       font-family: system-ui, -apple-system, sans-serif;
@@ -35,7 +37,7 @@
       color: #e0e0e0;
       border: 1px solid #444;
       border-radius: 6px;
-      padding: 5px 12px;
+      padding: 6px 14px;
       cursor: pointer;
       font-size: 13px;
     }
@@ -47,36 +49,22 @@
 <body>
   <img id="graf" alt="Graf počasí Kubova Huť">
   <div class="bar">
-    <span id="cas">Načítání nejnovějšího grafu…</span>
-    <button onclick="nactiGraf(true)">Obnovit teď</button>
+    <span id="cas">Načítání grafu…</span>
+    <button onclick="nactiGraf()">Obnovit teď</button>
   </div>
 
   <script>
-    const proto = "https:" + "//";
-    const apiHost = "api." + "github.com";
-    const apiUrl = proto + apiHost + "/repos/vykyvl-sys/kubova-hut-graf-teplot/contents/kubova_hut_teploty.png";
-    let posledniSha = "";
-
-    async function nactiGraf(vynutit = false) {
+    function nactiGraf() {
       const img = document.getElementById("graf");
       const info = document.getElementById("cas");
-      try {
-        // GitHub API vrací aktuální otisk (sha) a čerstvý odkaz bez zpoždění Pages
-        const resp = await fetch(apiUrl + "?t=" + Date.now(), { cache: "no-store" });
-        const data = await resp.json();
-        if (data.sha && (data.sha !== posledniSha || vynutit)) {
-          posledniSha = data.sha;
-          img.src = data.download_url + "?sha=" + data.sha + "&t=" + Date.now();
-        }
-        const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        info.textContent = "Zkontrolováno v " + ted + " (kontrola každou minutu)";
-      } catch (e) {
-        img.src = "kubova_hut_teploty.png?t=" + Date.now();
-      }
+      // Načtení přímo z GitHub Pages bez omezení API limitu
+      img.src = "kubova_hut_teploty.png?v=" + Date.now();
+      const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+      info.textContent = "Obnoveno v " + ted + " • Auto-obnova každých 5 min";
     }
 
     nactiGraf();
-    setInterval(nactiGraf, 60000);
+    setInterval(nactiGraf, 300000);
   </script>
 </body>
 </html>
