@@ -54,7 +54,7 @@ if station_wsi:
                 idx_val = header.index("VAL")
                 for r in data.get("data", {}).get("data", {}).get("values", ()):
                     el = get_item(r, idx_el)
-                    if el in ("T", "H", "SRA10M", "SCE"):
+                    if el in ("T", "H", "SRA10M", "SCE", "SNH"):
                         t_utc = pd.to_datetime(get_item(r, idx_dt), utc=True)
                         if t_utc >= start_48h:
                             t_local = t_utc.tz_convert("Europe/Prague")
@@ -65,7 +65,7 @@ if station_wsi:
                                 hum_records.append({"time": t_local, "hum_chmi": val_float})
                             elif el == "SRA10M":
                                 rain_records.append({"time": t_local, "rain_chmi": val_float})
-                            elif el == "SCE" and val_float >= 0:
+                            elif el in ("SCE", "SNH") and val_float >= 0:
                                 snow_depth_records.append({"time": t_local, "snow_cm": val_float})
         except Exception as e:
             print(f"Chyba {day_str}: {e}")
