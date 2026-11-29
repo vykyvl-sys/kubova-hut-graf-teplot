@@ -20,6 +20,7 @@ chmi_base = proto + "/".join((chmi_host, "meteorology", "climate", "now"))
 
 def get_item(seq, idx):
     return next(itertools.islice(seq, idx, idx + 1))
+
 def temp_color(val):
     return "#0044cc" if val < 0 else "#cc0000"
 
@@ -109,9 +110,6 @@ if not df_temp.empty:
     t_vals_min = min(t_vals_min, float(df_temp.get("temp_chmi").min()))
     t_vals_max = max(t_vals_max, float(df_temp.get("temp_chmi").max()))
 
-y_min = min(-1.5, t_vals_min - 1.8)
-y_max = max(1.5, t_vals_max + 2.2)
-
 ax1.axhspan(0, 60, facecolor="#ff4d4d", alpha=0.07, zorder=0)
 ax1.axhspan(-60, 0, facecolor="#3399ff", alpha=0.08, zorder=0)
 
@@ -136,15 +134,15 @@ if not df_temp.empty:
         val_pt = float(row.get("temp_chmi"))
         if t_pt.minute == 0 and t_pt.hour in (0, 6, 12, 18) and abs((t_last - t_pt).total_seconds()) > 7200:
             ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 8), textcoords="offset points", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=temp_color(val_pt))
-ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
-ax1.text(x_start + pd.Timedelta(minutes=30), 0.15, "0 °C", fontsize=8.5, color="#333333", alpha=0.8)
-ax1.set_ylim(y_min, y_max)
-ax1.set_title(f"Kubova Huť – {now_local.strftime('%d. %m. %Y %H:%M')}", fontsize=14, fontweight="bold", pad=22)
 
+ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
+ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
+ax1.text(x_start + pd.Timedelta(minutes=30), 0.15, "0 °C", fontsize=9, color="#333333", alpha=0.8)
+ax1.set_ylim(min(-1.5, t_vals_min - 2.0), max(1.5, t_vals_max + 2.5))
+ax1.set_title(f"Kubova Huť – {now_local.strftime('%d. %m. %Y %H:%M')}", fontsize=14, fontweight="bold", pad=22)
 ax1.yaxis.set_visible(False)
 ax1.grid(True, axis="x", linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
-
 ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
@@ -188,7 +186,6 @@ ax3_snow.set_ylim(bottom=0, top=snow_top)
 h1, l1 = ax3.get_legend_handles_labels()
 h2, l2 = ax3_snow.get_legend_handles_labels()
 ax3.legend(h1 + h2, l1 + l2, loc="upper left")
-
 ax1.set_xlim(x_start, x_end)
 
 for ax in (ax1, ax2, ax3):
