@@ -9,7 +9,11 @@ LAT, LON = 48.983, 13.773
 STATION_CODE = "C1KHUT01"
 
 now_utc = dt.datetime.now(dt.timezone.utc)
-start_48h = now_utc - dt.timedelta(hours=48)
+now_local = pd.Timestamp.now(tz="Europe/Prague")
+
+# Začátek přesně od včerejší půlnoci (odkud jsou k dispozici 10min data ČHMÚ)
+x_start = (now_local - pd.Timedelta(days=1)).floor("D")
+x_end = now_local + pd.Timedelta(hours=72)
 
 proto = "https:" + "//"
 chmi_host = ".".join(("opendata", "chmi", "cz"))
@@ -41,8 +45,9 @@ rain_records = list()
 snow_depth_records = list()
 
 if station_wsi:
-    for day_offset in (2, 1, 0):
-        day_str = (now_utc - dt.timedelta(days=day_offset)).strftime("%Y%m%d")
+    # Stažení včerejšího (1) a dnešního (0) 10minutového souboru ČHMÚ
+    for day_offset in (1, 0):
+        day_str = (now_local - pd.Timedelta(days=day_offset)).strftime("%Y%m%d")
         data_url = "/".join((chmi_base, "data", f"10m-{station_wsi}-{day_str}.json"))
         try:
             resp = requests.get(data_url, timeout=10)
@@ -55,9 +60,8 @@ if station_wsi:
                 for r in data.get("data", {}).get("data", {}).get("values", ()):
                     el = get_item(r, idx_el)
                     if el in ("T", "H", "SRA10M", "SCE", "SNH"):
-                        t_utc = pd.to_datetime(get_item(r, idx_dt), utc=True)
-                        if t_utc >= start_48h:
-                            t_local = t_utc.tz_convert("Europe/Prague")
+                        t_local = pd.to_datetime(get_item(r, idx_dt), utc=True).tz_convert("Europe/Prague")
+                        if t_local >= x_start:
                             val_float = float(get_item(r, idx_val))
                             if el == "T":
                                 temp_records.append({"time": t_local, "temp_chmi": val_float})
@@ -95,9 +99,8 @@ df_pred = pd.DataFrame({
     "snow_pred": hourly.get("snowfall"),
 })
 
-now_local = pd.Timestamp.now(tz="Europe/Prague")
-x_start = now_local - pd.Timedelta(hours=48)
-x_end = now_local + pd.Timedelta(hours=72)
+# Oříznutí předpovědi přesně na stejný začátek jako data ČHMÚ
+df_pred = df_pred[df_pred["time"] >= x_start]
 
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 
@@ -158,7 +161,7 @@ h1, l1 = ax3.get_legend_handles_labels()
 h2, l2 = ax3_snow.get_legend_handles_labels()
 ax3.legend(h1 + h2, l1 + l2, loc="upper left")
 
-# Přesné oříznutí vodorovné osy bez prázdného okraje vlevo
+# Přesné oříznutí vodorovné osy bez prázdného okraje
 ax1.set_xlim(x_start, x_end)
 
 # Svislé půlnoční čáry a tučné datum nad horním okrajem grafu
