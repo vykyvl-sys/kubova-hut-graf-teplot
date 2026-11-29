@@ -27,10 +27,11 @@ def temp_color(val):
     return "#0044cc" if val < 0 else "#cc0000"
 
 def wind_arrow(deg):
-    # Šipka ukazuje směr, KAM vítr fouká (meteorologický směr je ODKUD fouká -> +180°)
-    arrows = ("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
-    idx = int(((deg + 180 + 22.5) % 360) // 45)
-    return get_item(arrows, idx)
+    smer_odkud = ("S", "SV", "V", "JV", "J", "JZ", "Z", "SZ")
+    sipka_kam = ("↓", "↙", "←", "↖", "↑", "↗", "→", "↘")
+    idx = int(((deg + 22.5) % 360) // 45)
+    return f"{get_item(smer_odkud, idx)} {get_item(sipka_kam, idx)}"
+
 
 def find_wsi(code):
     for d_off in (0, 1):
@@ -265,7 +266,7 @@ ax3.yaxis.set_visible(False)
 ax3.grid(True, axis="x", linestyle="--", alpha=0.5)
 ax3.tick_params(axis="x", labelbottom=False)
 
-# Pravá osa ve spodním panelu pro rychlost (m/s) a směr větru (šipky)
+# Pravá osa ve spodním panelu pro rychlost (m/s) a směr větru
 ax3_wind = ax3.twinx()
 ax3_wind.plot(df_pred.get("time"), df_pred.get("wind_pred"), label="Předpověď větru (m/s)", color="#9467bd", linestyle="--", linewidth=1.6)
 wind_max = float(df_pred.get("wind_pred").max())
@@ -279,35 +280,24 @@ if not df_wind.empty:
     arr_lw = ""
     if not df_wdir.empty:
         arr_lw = " " + wind_arrow(float(df_wdir.tail(1).squeeze().get("dir_chmi")))
-    ax3_wind.annotate(f"{v_lw:.1f} m/s{arr_lw}", xy=(t_lw, v_lw), xytext=(6, -12), textcoords="offset points", ha="left", va="top", fontsize=10, fontweight="bold", color="#4b0082", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#6a0dad", alpha=0.9))
+    ax3_wind.annotate(f"{v_lw:.1f} m/s{arr_lw}", xy=(t_lw, v_lw), xytext=(6, -12), textcoords="offset points", ha="left", va="top", fontsize=10.5, fontweight="bold", color="#4b0082", bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="#6a0dad", alpha=0.9))
+
+    # Popisky skutečného větru a směru každých 6 hodin v minulosti
+    if not df_wdir.empty:
+        df_w_merged = pd.merge_asof(df_wind, df_wdir, on="time", direction="nearest")
+        for _, row in df_w_merged.iterrows():
+            t_pt = row.get("time")
+            val_pt = float(row.get("wind_chmi"))
+            dir_pt = float(row.get("dir_chmi"))
+            if t_pt.minute == 0 and t_pt.hour in (0, 6, 12, 18) and abs((t_lw - t_pt).total_seconds()) > 7200:
+                ax3_wind.annotate(f"{val_pt:.1f} {wind_arrow(dir_pt)}", xy=(t_pt, val_pt), xytext=(0, 6), textcoords="offset points", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#4b0082")
 
 for _, row in df_pred.iterrows():
     t_pt = row.get("time")
     val_pt = float(row.get("wind_pred"))
     dir_pt = float(row.get("wdir_pred"))
     if t_pt > now_local + pd.Timedelta(hours=2) and t_pt.hour in (0, 6, 12, 18):
-        ax3_wind.annotate(f"{val_pt:.1f} {wind_arrow(dir_pt)}", xy=(t_pt, val_pt), xytext=(0, 5), textcoords="offset points", ha="center", va="bottom", fontsize=9, fontweight="bold", color="#5b2c6f")
+        ax3_wind.annotate(f"{val_pt:.1f} {wind_arrow(dir_pt)}", xy=(t_pt, val_pt), xytext=(0, 6), textcoords="offset points", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#5b2c6f")
 
 ax3_wind.yaxis.set_visible(False)
-ax3_wind.set_ylim(0, max(8.0, wind_max * 1.45))
-
-h3, l3 = ax3.get_legend_handles_labels()
-h4, l4 = ax3_wind.get_legend_handles_labels()
-ax3.legend(h3 + h4, l3 + l4, loc="upper left", ncol=2)
-
-ax1.set_xlim(x_start, x_end)
-
-for ax in (ax1, ax2, ax3):
-    for t_midnight in pd.date_range(x_start.floor("D"), x_end.ceil("D"), freq="1D"):
-        if x_start <= t_midnight <= x_end:
-            ax.axvline(t_midnight, color="black", linestyle="-", linewidth=1.0, alpha=0.3)
-
-dny_cz = ("Po", "Út", "St", "Čt", "Pá", "So", "Ne")
-for t_day in pd.date_range(x_start.floor("D"), x_end.floor("D"), freq="1D"):
-    t_mid = max(x_start, t_day) + (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) / 2
-    if (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) >= pd.Timedelta(hours=6):
-        den_zkratka = get_item(dny_cz, t_day.weekday())
-        ax1.text(t_mid, 1.02, f"{den_zkratka} {t_day.strftime('%d. %m.')}", transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
-
-plt.tight_layout()
-plt.savefig("kubova_hut_teploty.png", dpi=150)
+ax3_wind.set_ylim(0, max(8.0, wind_max * 1.5))
