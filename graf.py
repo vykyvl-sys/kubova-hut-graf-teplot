@@ -159,45 +159,48 @@ ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_loc
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
 
-ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
-hum_min = float(df_pred.get("hum_pred").min())
-if not df_hum.empty:
-    ax2.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
-    hum_min = min(hum_min, float(df_hum.get("hum_chmi").min()))
-
+# 2. panel (uprostřed): Srážky + Sníh
+bar_width = pd.Timedelta(minutes=25)
+ax2.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
+if not df_rain_h.empty:
+    ax2.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky ČHMÚ (mm/h)", color="#1f77b4", alpha=0.85)
 ax2.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
-ax2.set_ylabel("Vlhkost (%)")
-ax2.set_ylim(min(60, int(hum_min) - 2), 101)
+ax2.set_ylabel("Srážky (mm/h)")
+ax2.set_ylim(bottom=0)
 ax2.grid(True, linestyle="--", alpha=0.5)
-ax2.legend(loc="upper left")
 ax2.tick_params(axis="x", labelbottom=False)
 
-bar_width = pd.Timedelta(minutes=25)
-ax3.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
-if not df_rain_h.empty:
-    ax3.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky ČHMÚ (mm/h)", color="#1f77b4", alpha=0.85)
-ax3.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
-ax3.set_ylabel("Srážky (mm/h)")
-ax3.set_ylim(bottom=0)
-ax3.grid(True, linestyle="--", alpha=0.5)
-ax3.tick_params(axis="x", labelbottom=False)
-
-ax3_snow = ax3.twinx()
-ax3_snow.fill_between(df_pred.get("time"), df_pred.get("snow_pred"), color="#00bfff", alpha=0.28, step="mid", label="Předpověď sněžení (cm/h)")
-ax3_snow.plot(df_pred.get("time"), df_pred.get("snow_pred"), color="#009acd", linewidth=1.3, drawstyle="steps-mid")
+ax2_snow = ax2.twinx()
+ax2_snow.fill_between(df_pred.get("time"), df_pred.get("snow_pred"), color="#00bfff", alpha=0.28, step="mid", label="Předpověď sněžení (cm/h)")
+ax2_snow.plot(df_pred.get("time"), df_pred.get("snow_pred"), color="#009acd", linewidth=1.3, drawstyle="steps-mid")
 
 snow_top = max(5.0, float(df_pred.get("snow_pred").max()) * 1.2)
 if not df_snow_cm.empty:
-    ax3_snow.plot(df_snow_cm.get("time"), df_snow_cm.get("snow_cm"), label="Výška sněhu ČHMÚ (cm)", color="#003366", linewidth=2.4)
+    ax2_snow.plot(df_snow_cm.get("time"), df_snow_cm.get("snow_cm"), label="Výška sněhu ČHMÚ (cm)", color="#003366", linewidth=2.4)
     snow_top = max(snow_top, float(df_snow_cm.get("snow_cm").max()) * 1.2)
 
-ax3_snow.set_ylabel("Sníh (cm / cm/h)", color="#004c80")
-ax3_snow.tick_params(axis="y", colors="#004c80")
-ax3_snow.set_ylim(bottom=0, top=snow_top)
+ax2_snow.set_ylabel("Sníh (cm / cm/h)", color="#004c80")
+ax2_snow.tick_params(axis="y", colors="#004c80")
+ax2_snow.set_ylim(bottom=0, top=snow_top)
 
-h1, l1 = ax3.get_legend_handles_labels()
-h2, l2 = ax3_snow.get_legend_handles_labels()
-ax3.legend(h1 + h2, l1 + l2, loc="upper left")
+h1, l1 = ax2.get_legend_handles_labels()
+h2, l2 = ax2_snow.get_legend_handles_labels()
+ax2.legend(h1 + h2, l1 + l2, loc="upper left")
+
+# 3. panel (dole): Relativní vlhkost
+ax3.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
+hum_min = float(df_pred.get("hum_pred").min())
+if not df_hum.empty:
+    ax3.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
+    hum_min = min(hum_min, float(df_hum.get("hum_chmi").min()))
+
+ax3.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
+ax3.set_ylabel("Vlhkost (%)")
+ax3.set_ylim(min(60, int(hum_min) - 2), 101)
+ax3.grid(True, linestyle="--", alpha=0.5)
+ax3.legend(loc="upper left")
+ax3.tick_params(axis="x", labelbottom=False)
+
 ax1.set_xlim(x_start, x_end)
 
 for ax in (ax1, ax2, ax3):
