@@ -125,9 +125,9 @@ if not df_temp.empty:
 ax1.axhspan(0, 60, facecolor="#ff4d4d", alpha=0.07, zorder=0)
 ax1.axhspan(-60, 0, facecolor="#3399ff", alpha=0.08, zorder=0)
 
-ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty (Open-Meteo)", color="#ff7f0e", linestyle="--", marker="o", markersize=2.5)
+ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty", color="#ff7f0e", linestyle="--", marker="o", markersize=2.5)
 if not df_temp.empty:
-    ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
+    ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota", color="#1f77b4", linewidth=2.2)
 
 for _, row in df_pred.iterrows():
     t_pt = row.get("time")
@@ -159,13 +159,12 @@ ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_loc
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
 
-# 2. panel (uprostřed): Srážky + Sníh (s popisky přímo v grafu)
+# 2. panel (uprostřed): Srážky + Sníh
 bar_width = pd.Timedelta(minutes=25)
 ax2.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
 if not df_rain_h.empty:
-    ax2.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky ČHMÚ (mm/h)", color="#1f77b4", alpha=0.85)
+    ax2.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky (mm/h)", color="#1f77b4", alpha=0.85)
 
-# Popisky nad sloupci srážek (jen pokud prší >= 0.2 mm/h)
 for _, row in df_pred.iterrows():
     t_pt = row.get("time")
     val_pt = float(row.get("rain_pred"))
@@ -195,7 +194,7 @@ ax2_snow.plot(df_pred.get("time"), df_pred.get("snow_pred"), color="#009acd", li
 
 snow_top = max(5.0, float(df_pred.get("snow_pred").max()) * 1.35)
 if not df_snow_cm.empty:
-    ax2_snow.plot(df_snow_cm.get("time"), df_snow_cm.get("snow_cm"), label="Výška sněhu ČHMÚ (cm)", color="#003366", linewidth=2.4)
+    ax2_snow.plot(df_snow_cm.get("time"), df_snow_cm.get("snow_cm"), label="Výška sněhu (cm)", color="#003366", linewidth=2.4)
     snow_top = max(snow_top, float(df_snow_cm.get("snow_cm").max()) * 1.35)
     last_s = df_snow_cm.tail(1).squeeze()
     ax2_snow.annotate(f"{float(last_s.get('snow_cm')):.0f} cm", xy=(last_s.get("time"), float(last_s.get("snow_cm"))), xytext=(6, 4), textcoords="offset points", ha="left", va="bottom", fontsize=10, fontweight="bold", color="#003366", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#003366", alpha=0.9))
@@ -207,11 +206,11 @@ h1, l1 = ax2.get_legend_handles_labels()
 h2, l2 = ax2_snow.get_legend_handles_labels()
 ax2.legend(h1 + h2, l1 + l2, loc="upper left")
 
-# 3. panel (dole): Relativní vlhkost (s popisky přímo na křivce)
+# 3. panel (dole): Relativní vlhkost
 ax3.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
 hum_min = float(df_pred.get("hum_pred").min())
 if not df_hum.empty:
-    ax3.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
+    ax3.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost (%)", color="#008080", linewidth=2.2)
     hum_min = min(hum_min, float(df_hum.get("hum_chmi").min()))
 
 for _, row in df_pred.iterrows():
