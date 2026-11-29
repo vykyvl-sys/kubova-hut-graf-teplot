@@ -159,45 +159,82 @@ ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_loc
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
 
-# 2. panel (uprostřed): Srážky + Sníh
+# 2. panel (uprostřed): Srážky + Sníh (s popisky přímo v grafu)
 bar_width = pd.Timedelta(minutes=25)
 ax2.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
 if not df_rain_h.empty:
     ax2.bar(df_rain_h.get("time") - pd.Timedelta(minutes=12), df_rain_h.get("rain_chmi"), width=bar_width, label="Skutečné srážky ČHMÚ (mm/h)", color="#1f77b4", alpha=0.85)
+
+# Popisky nad sloupci srážek (jen pokud prší >= 0.2 mm/h)
+for _, row in df_pred.iterrows():
+    t_pt = row.get("time")
+    val_pt = float(row.get("rain_pred"))
+    if t_pt > now_local and val_pt >= 0.2:
+        ax2.annotate(f"{val_pt:.1f}", xy=(t_pt + pd.Timedelta(minutes=12), val_pt), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#b35900")
+
+if not df_rain_h.empty:
+    for _, row in df_rain_h.iterrows():
+        t_pt = row.get("time")
+        val_pt = float(row.get("rain_chmi"))
+        if val_pt >= 0.2:
+            ax2.annotate(f"{val_pt:.1f}", xy=(t_pt - pd.Timedelta(minutes=12), val_pt), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#0d47a1")
+
+rain_max = float(df_pred.get("rain_pred").max())
+if not df_rain_h.empty:
+    rain_max = max(rain_max, float(df_rain_h.get("rain_chmi").max()))
+
 ax2.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
-ax2.set_ylabel("Srážky (mm/h)")
-ax2.set_ylim(bottom=0)
-ax2.grid(True, linestyle="--", alpha=0.5)
+ax2.set_ylim(0, max(1.5, rain_max * 1.3))
+ax2.yaxis.set_visible(False)
+ax2.grid(True, axis="x", linestyle="--", alpha=0.5)
 ax2.tick_params(axis="x", labelbottom=False)
 
 ax2_snow = ax2.twinx()
 ax2_snow.fill_between(df_pred.get("time"), df_pred.get("snow_pred"), color="#00bfff", alpha=0.28, step="mid", label="Předpověď sněžení (cm/h)")
 ax2_snow.plot(df_pred.get("time"), df_pred.get("snow_pred"), color="#009acd", linewidth=1.3, drawstyle="steps-mid")
 
-snow_top = max(5.0, float(df_pred.get("snow_pred").max()) * 1.2)
+snow_top = max(5.0, float(df_pred.get("snow_pred").max()) * 1.35)
 if not df_snow_cm.empty:
     ax2_snow.plot(df_snow_cm.get("time"), df_snow_cm.get("snow_cm"), label="Výška sněhu ČHMÚ (cm)", color="#003366", linewidth=2.4)
-    snow_top = max(snow_top, float(df_snow_cm.get("snow_cm").max()) * 1.2)
+    snow_top = max(snow_top, float(df_snow_cm.get("snow_cm").max()) * 1.35)
+    last_s = df_snow_cm.tail(1).squeeze()
+    ax2_snow.annotate(f"{float(last_s.get('snow_cm')):.0f} cm", xy=(last_s.get("time"), float(last_s.get("snow_cm"))), xytext=(6, 4), textcoords="offset points", ha="left", va="bottom", fontsize=10, fontweight="bold", color="#003366", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#003366", alpha=0.9))
 
-ax2_snow.set_ylabel("Sníh (cm / cm/h)", color="#004c80")
-ax2_snow.tick_params(axis="y", colors="#004c80")
-ax2_snow.set_ylim(bottom=0, top=snow_top)
+ax2_snow.yaxis.set_visible(False)
+ax2_snow.set_ylim(0, snow_top)
 
 h1, l1 = ax2.get_legend_handles_labels()
 h2, l2 = ax2_snow.get_legend_handles_labels()
 ax2.legend(h1 + h2, l1 + l2, loc="upper left")
 
-# 3. panel (dole): Relativní vlhkost
+# 3. panel (dole): Relativní vlhkost (s popisky přímo na křivce)
 ax3.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
 hum_min = float(df_pred.get("hum_pred").min())
 if not df_hum.empty:
     ax3.plot(df_hum.get("time"), df_hum.get("hum_chmi"), label="Skutečná vlhkost ČHMÚ (%)", color="#008080", linewidth=2.2)
     hum_min = min(hum_min, float(df_hum.get("hum_chmi").min()))
 
+for _, row in df_pred.iterrows():
+    t_pt = row.get("time")
+    val_pt = float(row.get("hum_pred"))
+    if t_pt > now_local + pd.Timedelta(hours=2) and t_pt.hour in (0, 6, 12, 18):
+        ax3.annotate(f"{val_pt:.0f}%", xy=(t_pt, val_pt), xytext=(0, 6), textcoords="offset points", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#1e7b1e")
+
+if not df_hum.empty:
+    last_h = df_hum.tail(1).squeeze()
+    t_lh = last_h.get("time")
+    v_lh = float(last_h.get("hum_chmi"))
+    ax3.annotate(f"{v_lh:.0f}%", xy=(t_lh, v_lh), xytext=(6, 3), textcoords="offset points", ha="left", va="bottom", fontsize=10.5, fontweight="bold", color="#006666", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#008080", alpha=0.9))
+    for _, row in df_hum.iterrows():
+        t_pt = row.get("time")
+        val_pt = float(row.get("hum_chmi"))
+        if t_pt.minute == 0 and t_pt.hour in (0, 6, 12, 18) and abs((t_lh - t_pt).total_seconds()) > 7200:
+            ax3.annotate(f"{val_pt:.0f}%", xy=(t_pt, val_pt), xytext=(0, 6), textcoords="offset points", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#006666")
+
 ax3.axvline(now_local, color="red", linestyle=":", linewidth=1.8)
-ax3.set_ylabel("Vlhkost (%)")
-ax3.set_ylim(min(60, int(hum_min) - 2), 101)
-ax3.grid(True, linestyle="--", alpha=0.5)
+ax3.set_ylim(min(60, int(hum_min) - 3), 104)
+ax3.yaxis.set_visible(False)
+ax3.grid(True, axis="x", linestyle="--", alpha=0.5)
 ax3.legend(loc="upper left")
 ax3.tick_params(axis="x", labelbottom=False)
 
