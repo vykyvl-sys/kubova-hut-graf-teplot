@@ -11,7 +11,6 @@ STATION_CODE = "C1KHUT01"
 now_utc = dt.datetime.now(dt.timezone.utc)
 now_local = pd.Timestamp.now(tz="Europe/Prague")
 
-# Začátek přesně od včerejší půlnoci (odkud jsou k dispozici 10min data ČHMÚ)
 x_start = (now_local - pd.Timedelta(days=1)).floor("D")
 x_end = now_local + pd.Timedelta(hours=72)
 
@@ -98,17 +97,29 @@ df_pred = pd.DataFrame({
     "snow_pred": hourly.get("snowfall"),
 })
 
-# Oříznutí předpovědi bez použití hranatých závorek
 df_pred = df_pred.query("time >= @x_start")
 
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 
-# 1. panel: Teplota
+# 1. panel: Teplota + barevné podbarvení nad a pod nulou
+t_vals_min = float(df_pred.get("temp_pred").min())
+t_vals_max = float(df_pred.get("temp_pred").max())
+if not df_temp.empty:
+    t_vals_min = min(t_vals_min, float(df_temp.get("temp_chmi").min()))
+    t_vals_max = max(t_vals_max, float(df_temp.get("temp_chmi").max()))
+
+y_min = min(-1.5, t_vals_min - 1.0)
+y_max = max(1.5, t_vals_max + 1.0)
+
+ax1.axhspan(0, 60, facecolor="#ff4d4d", alpha=0.07, zorder=0)
+ax1.axhspan(-60, 0, facecolor="#3399ff", alpha=0.08, zorder=0)
+
 ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty (Open-Meteo)", color="#ff7f0e", linestyle="--", marker="o", markersize=2.5)
 if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
-ax1.axhline(0, color="black", linewidth=0.8, alpha=0.4)
+ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
+ax1.set_ylim(y_min, y_max)
 ax1.set_title(f"Kubova Huť – {now_local.strftime('%d. %m. %Y %H:%M')}", fontsize=14, fontweight="bold", pad=22)
 ax1.set_ylabel("Teplota (°C)")
 ax1.grid(True, linestyle="--", alpha=0.5)
