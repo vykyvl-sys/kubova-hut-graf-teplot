@@ -122,4 +122,3 @@ ax3.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m. %H:%M", tz=now_local.
 fig.autofmt_xdate()
 plt.tight_layout()
 plt.savefig("kubova_hut_teploty.png", dpi=150)
-
