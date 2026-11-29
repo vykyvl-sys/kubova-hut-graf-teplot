@@ -23,9 +23,12 @@ jobs:
       - run: pip install requests pandas matplotlib
       - run: python graf.py
       - run: |
+          cp kubova_hut_teploty.png /tmp/novy_graf.png
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/novy_graf.png kubova_hut_teploty.png
           git config --local user.email "github-actions@github.com"
           git config --local user.name "GitHub Actions"
           git add kubova_hut_teploty.png
           git commit -m "Aktualizace grafu" || exit 0
-          git pull --rebase -X ours || true
           git push
