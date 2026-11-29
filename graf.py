@@ -245,10 +245,12 @@ for ax in (ax1, ax2, ax3):
         if x_start <= t_midnight <= x_end:
             ax.axvline(t_midnight, color="black", linestyle="-", linewidth=1.0, alpha=0.3)
 
+dny_cz = ("Po", "Út", "St", "Čt", "Pá", "So", "Ne")
 for t_day in pd.date_range(x_start.floor("D"), x_end.floor("D"), freq="1D"):
     t_mid = max(x_start, t_day) + (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) / 2
     if (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) >= pd.Timedelta(hours=6):
-        ax1.text(t_mid, 1.02, t_day.strftime("%d. %m."), transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
+        den_zkratka = get_item(dny_cz, t_day.weekday())
+        ax1.text(t_mid, 1.02, f"{den_zkratka} {t_day.strftime('%d. %m.')}", transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
 
 plt.tight_layout()
 plt.savefig("kubova_hut_teploty.png", dpi=150)
