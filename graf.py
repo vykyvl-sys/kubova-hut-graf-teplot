@@ -45,7 +45,6 @@ rain_records = list()
 snow_depth_records = list()
 
 if station_wsi:
-    # Stažení včerejšího (1) a dnešního (0) 10minutového souboru ČHMÚ
     for day_offset in (1, 0):
         day_str = (now_local - pd.Timedelta(days=day_offset)).strftime("%Y%m%d")
         data_url = "/".join((chmi_base, "data", f"10m-{station_wsi}-{day_str}.json"))
@@ -99,8 +98,8 @@ df_pred = pd.DataFrame({
     "snow_pred": hourly.get("snowfall"),
 })
 
-# Oříznutí předpovědi přesně na stejný začátek jako data ČHMÚ
-df_pred = df_pred[df_pred["time"] >= x_start]
+# Oříznutí předpovědi bez použití hranatých závorek
+df_pred = df_pred.query("time >= @x_start")
 
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 
@@ -161,10 +160,8 @@ h1, l1 = ax3.get_legend_handles_labels()
 h2, l2 = ax3_snow.get_legend_handles_labels()
 ax3.legend(h1 + h2, l1 + l2, loc="upper left")
 
-# Přesné oříznutí vodorovné osy bez prázdného okraje
 ax1.set_xlim(x_start, x_end)
 
-# Svislé půlnoční čáry a tučné datum nad horním okrajem grafu
 for ax in (ax1, ax2, ax3):
     for t_midnight in pd.date_range(x_start.floor("D"), x_end.ceil("D"), freq="1D"):
         if x_start <= t_midnight <= x_end:
