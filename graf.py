@@ -20,6 +20,8 @@ chmi_base = proto + "/".join((chmi_host, "meteorology", "climate", "now"))
 
 def get_item(seq, idx):
     return next(itertools.islice(seq, idx, idx + 1))
+def temp_color(val):
+    return "#0044cc" if val < 0 else "#cc0000"
 
 station_wsi = None
 for d_off in (0, 1):
