@@ -2,7 +2,7 @@ name: Aktualizace grafu Kubova Hut
 
 on:
   schedule:
-    - cron: '10 * * * *'  # Spustí se každou hodinu v 10. minutě
+  - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:       # Umožní spustit i ručně tlačítkem
 
 permissions:
