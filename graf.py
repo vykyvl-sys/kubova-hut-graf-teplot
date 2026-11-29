@@ -101,7 +101,6 @@ df_pred = df_pred.query("time >= @x_start")
 
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1.1)})
 
-# 1. panel: Teplota + barevné podbarvení + číselné hodnoty přímo na křivce
 t_vals_min = float(df_pred.get("temp_pred").min())
 t_vals_max = float(df_pred.get("temp_pred").max())
 if not df_temp.empty:
@@ -118,55 +117,22 @@ ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď tepl
 if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota (ČHMÚ)", color="#1f77b4", linewidth=2.2)
 
-# Popisky teploty přímo u křivky předpovědi (každých 6 hodin v budoucnosti)
 for _, row in df_pred.iterrows():
     t_pt = row.get("time")
     val_pt = float(row.get("temp_pred"))
     if t_pt > now_local + pd.Timedelta(hours=2) and t_pt.hour in (0, 6, 12, 18):
-        ax1.annotate(
-            f"{val_pt:.1f}°",
-            xy=(t_pt, val_pt),
-            xytext=(0, 7),
-            textcoords="offset points",
-            ha="center",
-            va="bottom",
-            fontsize=8.5,
-            fontweight="bold",
-            color="#b35900",
-        )
+        ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 7), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#b35900")
 
-# Popisky skutečné teploty přímo na křivce ČHMÚ (každých 6 hodin + poslední aktuální hodnota)
 if not df_temp.empty:
     last_row = df_temp.tail(1).squeeze()
     t_last = last_row.get("time")
     v_last = float(last_row.get("temp_chmi"))
-    ax1.annotate(
-        f"{v_last:.1f}°",
-        xy=(t_last, v_last),
-        xytext=(6, 4),
-        textcoords="offset points",
-        ha="left",
-        va="bottom",
-        fontsize=9.5,
-        fontweight="bold",
-        color="#0d47a1",
-        bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#1f77b4", alpha=0.85),
-    )
+    ax1.annotate(f"{v_last:.1f}°", xy=(t_last, v_last), xytext=(6, 4), textcoords="offset points", ha="left", va="bottom", fontsize=9.5, fontweight="bold", color="#0d47a1", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#1f77b4", alpha=0.85))
     for _, row in df_temp.iterrows():
         t_pt = row.get("time")
         val_pt = float(row.get("temp_chmi"))
         if t_pt.minute == 0 and t_pt.hour in (0, 6, 12, 18) and abs((t_last - t_pt).total_seconds()) > 7200:
-            ax1.annotate(
-                f"{val_pt:.1f}°",
-                xy=(t_pt, val_pt),
-                xytext=(0, 7),
-                textcoords="offset points",
-                ha="center",
-                va="bottom",
-                fontsize=8.5,
-                fontweight="bold",
-                color="#0d47a1",
-            )
+            ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 7), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#0d47a1")
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
@@ -174,7 +140,6 @@ ax1.text(x_start + pd.Timedelta(minutes=30), 0.15, "0 °C", fontsize=8.5, color=
 ax1.set_ylim(y_min, y_max)
 ax1.set_title(f"Kubova Huť – {now_local.strftime('%d. %m. %Y %H:%M')}", fontsize=14, fontweight="bold", pad=22)
 
-# Skrytí svislé osy teploty vlevo (čísla jsou přímo na křivce)
 ax1.yaxis.set_visible(False)
 ax1.grid(True, axis="x", linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
@@ -183,7 +148,6 @@ ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_loc
 ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
 ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
 
-# 2. panel: Relativní vlhkost
 ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
 hum_min = float(df_pred.get("hum_pred").min())
 if not df_hum.empty:
@@ -197,7 +161,6 @@ ax2.grid(True, linestyle="--", alpha=0.5)
 ax2.legend(loc="upper left")
 ax2.tick_params(axis="x", labelbottom=False)
 
-# 3. panel: Srážky + Sníh
 bar_width = pd.Timedelta(minutes=25)
 ax3.bar(df_pred.get("time") + pd.Timedelta(minutes=12), df_pred.get("rain_pred"), width=bar_width, label="Předpověď srážek (mm/h)", color="#ffbb78", edgecolor="#ff7f0e")
 if not df_rain_h.empty:
@@ -228,3 +191,14 @@ ax3.legend(h1 + h2, l1 + l2, loc="upper left")
 ax1.set_xlim(x_start, x_end)
 
 for ax in (ax1, ax2, ax3):
+    for t_midnight in pd.date_range(x_start.floor("D"), x_end.ceil("D"), freq="1D"):
+        if x_start <= t_midnight <= x_end:
+            ax.axvline(t_midnight, color="black", linestyle="-", linewidth=1.0, alpha=0.3)
+
+for t_day in pd.date_range(x_start.floor("D"), x_end.floor("D"), freq="1D"):
+    t_mid = max(x_start, t_day) + (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) / 2
+    if (min(x_end, t_day + pd.Timedelta(days=1)) - max(x_start, t_day)) >= pd.Timedelta(hours=6):
+        ax1.text(t_mid, 1.02, t_day.strftime("%d. %m."), transform=ax1.get_xaxis_transform(), ha="center", va="bottom", fontsize=10, fontweight="bold", color="#333333")
+
+plt.tight_layout()
+plt.savefig("kubova_hut_teploty.png", dpi=150)
