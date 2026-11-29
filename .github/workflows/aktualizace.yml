@@ -27,5 +27,5 @@ jobs:
           git config --local user.name "GitHub Actions"
           git add kubova_hut_teploty.png
           git commit -m "Aktualizace grafu" || exit 0
-          git pull --rebase
+          git pull --rebase -X ours || true
           git push
