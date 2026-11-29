@@ -90,7 +90,7 @@ df_pred = pd.DataFrame({
     "rain_pred": hourly.get("precipitation"),
 })
 
-fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10), sharex=True, gridspec_kw={"height_ratios": (2, 1.3, 1)})
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 10.5), sharex=True, gridspec_kw={"height_ratios": (2.2, 1.2, 1)})
 now_local = pd.Timestamp.now(tz="Europe/Prague")
 
 # 1. panel: Teplota
@@ -104,6 +104,11 @@ ax1.set_ylabel("Teplota (°C)")
 ax1.grid(True, linestyle="--", alpha=0.5)
 ax1.legend(loc="upper left")
 
+# Hodiny přímo pod horním grafem teploty
+ax1.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
+ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=now_local.tz))
+ax1.tick_params(axis="x", labelbottom=True, labelsize=9)
+
 # 2. panel: Relativní vlhkost
 ax2.plot(df_pred.get("time"), df_pred.get("hum_pred"), label="Předpověď vlhkosti (%)", color="#2ca02c", linestyle="--", marker="o", markersize=2.5)
 if not df_hum.empty:
@@ -113,6 +118,7 @@ ax2.set_ylabel("Vlhkost (%)")
 ax2.set_ylim(0, 105)
 ax2.grid(True, linestyle="--", alpha=0.5)
 ax2.legend(loc="upper left")
+ax2.tick_params(axis="x", labelbottom=False)
 
 # 3. panel: Srážky
 bar_width = pd.Timedelta(minutes=25)
@@ -125,9 +131,17 @@ ax3.set_ylim(bottom=0)
 ax3.grid(True, linestyle="--", alpha=0.5)
 ax3.legend(loc="upper left")
 
-# Časová osa: popisky každých 6 hodin + zvýraznění půlnocí
+# Dole pod srážkami jen čisté datum u každého dne (v poledne, aby bylo uprostřed dne)
 ax3.xaxis.set_major_locator(mdates.HourLocator(byhour=(0, 6, 12, 18), tz=now_local.tz))
-ax3.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m. %H:%M", tz=now_local.tz))
-fig.autofmt_xdate()
+ax3.xaxis.set_minor_locator(mdates.HourLocator(byhour=(12,), tz=now_local.tz))
+ax3.xaxis.set_minor_formatter(mdates.DateFormatter("%d. %m.", tz=now_local.tz))
+ax3.tick_params(axis="x", which="major", labelbottom=False)
+ax3.tick_params(axis="x", which="minor", length=0, labelsize=10, pad=6)
+
+# Svislé zesílené čáry o půlnoci pro přehledné oddělení dnů
+for ax in (ax1, ax2, ax3):
+    for t_midnight in pd.date_range(df_pred.get("time").min().floor("D"), df_pred.get("time").max().ceil("D"), freq="1D"):
+        ax.axvline(t_midnight, color="black", linestyle="-", linewidth=0.9, alpha=0.25)
+
 plt.tight_layout()
 plt.savefig("kubova_hut_teploty.png", dpi=150)
