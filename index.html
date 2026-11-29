@@ -22,28 +22,61 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
       background: #ffffff;
     }
-    .info {
+    .bar {
       margin-top: 10px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
       font-size: 13px;
       color: #9e9e9e;
+    }
+    button {
+      background: #2c2c2c;
+      color: #e0e0e0;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover {
+      background: #3a3a3a;
     }
   </style>
 </head>
 <body>
   <img id="graf" alt="Graf počasí Kubova Huť">
-  <div class="info" id="cas">Načítání nejnovějšího grafu…</div>
+  <div class="bar">
+    <span id="cas">Načítání nejnovějšího grafu…</span>
+    <button onclick="nactiGraf(true)">Obnovit teď</button>
+  </div>
 
   <script>
-    function nactiGraf() {
+    const proto = "https:" + "//";
+    const apiHost = "api." + "github.com";
+    const apiUrl = proto + apiHost + "/repos/vykyvl-sys/kubova-hut-graf-teplot/contents/kubova_hut_teploty.png";
+    let posledniSha = "";
+
+    async function nactiGraf(vynutit = false) {
       const img = document.getElementById("graf");
       const info = document.getElementById("cas");
-      // Přidání aktuálního času (?t=...) vždy obejde mezipaměť prohlížeče
-      img.src = "kubova_hut_teploty.png?t=" + Date.now();
-      const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-      info.textContent = "Zobrazeno v " + ted + " • Automatická obnova každých 5 minut";
+      try {
+        // GitHub API vrací aktuální otisk (sha) a čerstvý odkaz bez zpoždění Pages
+        const resp = await fetch(apiUrl + "?t=" + Date.now(), { cache: "no-store" });
+        const data = await resp.json();
+        if (data.sha && (data.sha !== posledniSha || vynutit)) {
+          posledniSha = data.sha;
+          img.src = data.download_url + "?sha=" + data.sha + "&t=" + Date.now();
+        }
+        const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        info.textContent = "Zkontrolováno v " + ted + " (kontrola každou minutu)";
+      } catch (e) {
+        img.src = "kubova_hut_teploty.png?t=" + Date.now();
+      }
     }
+
     nactiGraf();
-    setInterval(nactiGraf, 300000);
+    setInterval(nactiGraf, 60000);
   </script>
 </body>
 </html>
