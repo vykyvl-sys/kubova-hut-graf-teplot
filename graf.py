@@ -118,7 +118,17 @@ om_params = {
     "forecast_hours": 72,
     "timezone": "Europe/Prague",
 }
-hourly = requests.get(om_url, params=om_params, timeout=10).json().get("hourly", {})
+import time
+
+hourly = {}
+for pokus in (1, 2, 3):
+    try:
+        hourly = requests.get(om_url, params=om_params, timeout=30).json().get("hourly", {})
+        if hourly:
+            break
+    except Exception:
+        time.sleep(3)
+
 
 df_pred = pd.DataFrame({
     "time": pd.to_datetime(hourly.get("time")).tz_localize("Europe/Prague"),
