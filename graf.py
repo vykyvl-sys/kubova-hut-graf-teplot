@@ -123,12 +123,12 @@ om_params = {
     "forecast_hours": 72,
     "timezone": "Europe/Prague",
 }
-headers = {"User-Agent": "KubovaHutGraf/1.0"}
+headers = {"User-Agent": "KubovaHutGraf/1.0 (https://github.com)"}
 
 hourly = {}
-for pokus in (1, 2, 3):
+for pokus in (1, 2):
     try:
-        resp_om = requests.get(om_url, params=om_params, headers=headers, timeout=25)
+        resp_om = requests.get(om_url, params=om_params, headers=headers, timeout=15)
         if resp_om.status_code == 200:
             hourly = resp_om.json().get("hourly", {})
             if hourly and hourly.get("time"):
@@ -136,21 +136,74 @@ for pokus in (1, 2, 3):
                     json.dump(hourly, f)
                 break
     except Exception:
-        time.sleep(3)
+        time.sleep(2)
+
+# Záložní zdroj předpovědi (Norský meteorologický institut Yr.no), pokud Open-Meteo neodpovídá
+if not hourly or not hourly.get("time"):
+    try:
+        yr_host = ".".join(("api", "met", "no"))
+        yr_url = proto + "/".join((yr_host, "weatherapi", "locationforecast", "2.0", "compact"))
+        resp_yr = requests.get(yr_url, params={"lat": LAT, "lon": LON}, headers=headers, timeout=15)
+        if resp_yr.status_code == 200:
+            ts_list = resp_yr.json().get("properties", {}).get("timeseries", ())
+            t_arr, temp_arr, hum_arr, rain_arr, snow_arr, wind_arr, dir_arr = list(), list(), list(), list(), list(), list(), list()
+            for item in ts_list:
+                t_str = item.get("time")
+                inst = item.get("data", {}).get("instant", {}).get("details", {})
+                n1h = item.get("data", {}).get("next_1_hours", {}).get("details", {})
+                tp = float(inst.get("air_temperature", 0.0))
+                pr = float(n1h.get("precipitation_amount", 0.0))
+                t_arr.append(t_str)
+                temp_arr.append(tp)
+                hum_arr.append(float(inst.get("relative_humidity", 80.0)))
+                rain_arr.append(pr)
+                snow_arr.append(pr if tp <= 0.5 else 0.0)
+                wind_arr.append(float(inst.get("wind_speed", 0.0)))
+                dir_arr.append(float(inst.get("wind_from_direction", 0.0)))
+            if t_arr:
+                hourly = {
+                    "time": t_arr,
+                    "temperature_2m": temp_arr,
+                    "relative_humidity_2m": hum_arr,
+                    "precipitation": rain_arr,
+                    "snowfall": snow_arr,
+                    "wind_speed_10m": wind_arr,
+                    "wind_direction_10m": dir_arr,
+                }
+                with open("predpoved_zaloha.json", "w", encoding="utf-8") as f:
+                    json.dump(hourly, f)
+    except Exception:
+        pass
 
 if (not hourly or not hourly.get("time")) and os.path.exists("predpoved_zaloha.json"):
     with open("predpoved_zaloha.json", "r", encoding="utf-8") as f:
         hourly = json.load(f)
 
-df_pred = pd.DataFrame({
-    "time": pd.to_datetime(hourly.get("time")).tz_localize("Europe/Prague"),
-    "temp_pred": hourly.get("temperature_2m"),
-    "hum_pred": hourly.get("relative_humidity_2m"),
-    "rain_pred": hourly.get("precipitation"),
-    "snow_pred": hourly.get("snowfall"),
-    "wind_pred": hourly.get("wind_speed_10m"),
-    "wdir_pred": hourly.get("wind_direction_10m"),
-})
+if hourly and hourly.get("time"):
+    t_series = pd.to_datetime(hourly.get("time"))
+    if t_series.tz is None:
+        t_series = t_series.tz_localize("Europe/Prague")
+    else:
+        t_series = t_series.tz_convert("Europe/Prague")
+    df_pred = pd.DataFrame({
+        "time": t_series,
+        "temp_pred": hourly.get("temperature_2m"),
+        "hum_pred": hourly.get("relative_humidity_2m"),
+        "rain_pred": hourly.get("precipitation"),
+        "snow_pred": hourly.get("snowfall"),
+        "wind_pred": hourly.get("wind_speed_10m"),
+        "wdir_pred": hourly.get("wind_direction_10m"),
+    }).query("time >= @x_start and time <= @x_end")
+else:
+    df_pred = pd.DataFrame({
+        "time": pd.date_range(x_start, x_end, freq="1h"),
+        "temp_pred": 0.0,
+        "hum_pred": 80.0,
+        "rain_pred": 0.0,
+        "snow_pred": 0.0,
+        "wind_pred": 0.0,
+        "wdir_pred": 0.0,
+    })
 
 df_pred = df_pred.query("time >= @x_start")
 
