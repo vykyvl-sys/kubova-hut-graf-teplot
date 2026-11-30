@@ -244,24 +244,23 @@ if not df_temp.empty:
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 ski_temp = None
-ski_hum = None
 try:
     ski_host = ".".join(("ski-kubovka", "com"))
-    for sch in ("https:", "http:"):
+    for sch in ("http:", "https:"):
         try:
-            r_ski = requests.get(sch + "//" + ski_host + "/", headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
-            if r_ski.status_code == 200 and "°C" in r_ski.text:
-                clean_txt = re.sub(r"<.+?>", " ", r_ski.text).replace("&nbsp;", " ")
-                m_t = re.search(r"(-?\d+(?:\.\d+|,\d+)?)\s*°C", clean_txt)
-                m_h = re.search(r"(\d+(?:\.\d+|,\d+)?)\s*%", clean_txt)
+            r_ski = requests.get(sch + "//" + ski_host + "/", headers={"User-Agent": "Mozilla/5.0"}, timeout=15, verify=False)
+            print("SKI STAV:", sch, r_ski.status_code)
+            if r_ski.status_code == 200:
+                m_t = re.search(r"teplota-ico.{0,250}?(-?\d+(?:\.\d+|,\d+)?)\s*(?:°|&deg;)?\s*C", r_ski.text, re.DOTALL)
+                print("SKI NALEZENO:", m_t.group(1) if m_t else "nic")
                 if m_t:
                     ski_temp = float(m_t.group(1).replace(",", "."))
-                if m_h:
-                    ski_hum = float(m_h.group(1).replace(",", "."))
-                if ski_temp is not None:
                     break
-        except Exception:
-            pass
+        except Exception as e_ski:
+            print("SKI CHYBA:", sch, e_ski)
+except Exception:
+    pass
+
 except Exception:
     pass
 
