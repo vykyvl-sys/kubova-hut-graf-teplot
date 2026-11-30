@@ -244,45 +244,6 @@ if not df_temp.empty:
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 
-ski_temp = None
-try:
-    ski_target = "http:" + "//" + ".".join(("ski-kubovka", "com")) + "/"
-    brany = (
-        ("https:" + "//" + ".".join(("api", "codetabs", "com")) + "/v1/proxy", {"quest": ski_target}, False),
-        ("https:" + "//" + ".".join(("corsproxy", "io")) + "/", {"url": ski_target}, False),
-        ("https:" + "//" + ".".join(("api", "allorigins", "win")) + "/get", {"url": ski_target}, True),
-    )
-    for b_url, b_params, is_json in brany:
-        try:
-            r_ski = requests.get(b_url, params=b_params, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
-            print("SKI BRANA:", b_url, r_ski.status_code)
-            if r_ski.status_code == 200:
-                html_ski = r_ski.json().get("contents", "") if is_json else r_ski.text
-                m_t = re.search(r"teplota-ico.{0,250}?(-?\d+(?:\.\d+|,\d+)?)\s*(?:°|&deg;)?\s*C", html_ski, re.DOTALL)
-                print("SKI NALEZENO:", m_t.group(1) if m_t else "nic")
-                if m_t:
-                    ski_temp = float(m_t.group(1).replace(",", "."))
-                    break
-        except Exception as e_b:
-            print("SKI CHYBA BRANY:", e_b)
-except Exception:
-    pass
-
-
-if ski_temp is not None:
-    ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=45, zorder=6, label=f"Skiareál ({ski_temp:.1f}°)")
-    ax1.annotate(
-        f"Ski: {ski_temp:.1f}°",
-        xy=(now_local, ski_temp),
-        xytext=(7, -14),
-        textcoords="offset points",
-        ha="left",
-        va="top",
-        fontsize=10.5,
-        fontweight="bold",
-        color=temp_color(ski_temp),
-        bbox=dict(boxstyle="round,pad=0.22", fc="#fff8f8", ec="#d62728", lw=1.2, alpha=0.92),
-    )
 
 ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
 ax1.text(x_start + pd.Timedelta(minutes=30), 0.15, "0 °C", fontsize=9, color="#333333", alpha=0.8)
