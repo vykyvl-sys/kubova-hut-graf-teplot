@@ -2,7 +2,7 @@ name: Aktualizace grafu
 
 on:
   schedule:
-    - cron: '4,19,34,49 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:
