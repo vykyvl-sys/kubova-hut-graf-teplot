@@ -27,10 +27,22 @@
     .bar {
       margin-top: 10px;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: 12px;
       align-items: center;
-      font-size: 13px;
-      color: #9e9e9e;
+      font-size: 14px;
+      color: #bdbdbd;
+    }
+    .skola-box {
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      color: #f8fafc;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 15px;
+      text-decoration: none;
     }
     button {
       background: #2c2c2c;
@@ -46,11 +58,16 @@
 <body>
   <img id="graf" alt="Graf počasí Kubova Huť">
   <div class="bar">
+    <a class="skola-box" id="skola-link" target="_blank">Škola: otevřít web skiareálu ↗</a>
     <span id="cas">Načítání grafu…</span>
     <button onclick="nactiGraf()">Obnovit teď</button>
   </div>
 
   <script>
+    const proto = "http:" + "//";
+    const skiHost = ["ski-kubovka", "com"].join(".");
+    document.getElementById("skola-link").href = proto + skiHost + "/";
+
     function nactiGraf() {
       const img = document.getElementById("graf");
       const info = document.getElementById("cas");
@@ -58,6 +75,7 @@
       const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
       info.textContent = "Obnoveno v " + ted;
     }
+
     nactiGraf();
     setInterval(nactiGraf, 300000);
   </script>
