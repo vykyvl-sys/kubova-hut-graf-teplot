@@ -30,7 +30,7 @@ jobs:
       - run: |
           git config --local user.email "github-actions@github.com"
           git config --local user.name "GitHub Actions"
-          git add -f kubova_hut_teploty.png
+          git add -f kubova_hut_teploty.png predpoved_zaloha.json
           git commit -m "Aktualizace grafu"
           git push origin HEAD:main --force
       - uses: actions/upload-pages-artifact@v3
