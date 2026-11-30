@@ -245,21 +245,19 @@ if not df_temp.empty:
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 ski_temp = None
 try:
-    ski_host = ".".join(("ski-kubovka", "com"))
-    for sch in ("http:", "https:"):
-        try:
-            r_ski = requests.get(sch + "//" + ski_host + "/", headers={"User-Agent": "Mozilla/5.0"}, timeout=15, verify=False)
-            print("SKI STAV:", sch, r_ski.status_code)
-            if r_ski.status_code == 200:
-                m_t = re.search(r"teplota-ico.{0,250}?(-?\d+(?:\.\d+|,\d+)?)\s*(?:°|&deg;)?\s*C", r_ski.text, re.DOTALL)
-                print("SKI NALEZENO:", m_t.group(1) if m_t else "nic")
-                if m_t:
-                    ski_temp = float(m_t.group(1).replace(",", "."))
-                    break
-        except Exception as e_ski:
-            print("SKI CHYBA:", sch, e_ski)
-except Exception:
-    pass
+    ski_target = "http:" + "//" + ".".join(("ski-kubovka", "com")) + "/"
+    ao_url = "https:" + "//" + ".".join(("api", "allorigins", "win")) + "/get"
+    r_ski = requests.get(ao_url, params={"url": ski_target}, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+    print("SKI PROXY STAV:", r_ski.status_code)
+    if r_ski.status_code == 200:
+        html_ski = r_ski.json().get("contents", "")
+        m_t = re.search(r"teplota-ico.{0,250}?(-?\d+(?:\.\d+|,\d+)?)\s*(?:°|&deg;)?\s*C", html_ski, re.DOTALL)
+        print("SKI NALEZENO:", m_t.group(1) if m_t else "nic")
+        if m_t:
+            ski_temp = float(m_t.group(1).replace(",", "."))
+except Exception as e_ski:
+    print("SKI CHYBA:", e_ski)
+
 
 
 if ski_temp is not None:
