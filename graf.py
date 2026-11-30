@@ -142,7 +142,7 @@ om_params = {
     "forecast_hours": 72,
     "timezone": "Europe/Prague",
 }
-headers = {"User-Agent": "KubovaHutGraf/1.0 (https://github.com)"}
+headers = {"User-Agent": "KubovaHutGraf/1.0"}
 
 hourly = {}
 for pokus in (1, 2):
@@ -151,13 +151,11 @@ for pokus in (1, 2):
         if resp_om.status_code == 200:
             hourly = resp_om.json().get("hourly", {})
             if hourly and hourly.get("time"):
-                with open("predpoved_zaloha.json", "w", encoding="utf-8") as f:
-                    json.dump(hourly, f)
                 break
     except Exception:
         time.sleep(2)
 
-# Záložní zdroj předpovědi (Norský meteorologický institut Yr.no), pokud Open-Meteo neodpovídá
+# Záložní zdroj předpovědi (Yr.no), pokud Open-Meteo neodpovídá
 if not hourly or not hourly.get("time"):
     try:
         yr_host = ".".join(("api", "met", "no"))
@@ -189,8 +187,6 @@ if not hourly or not hourly.get("time"):
                     "wind_speed_10m": wind_arr,
                     "wind_direction_10m": dir_arr,
                 }
-                with open("predpoved_zaloha.json", "w", encoding="utf-8") as f:
-                    json.dump(hourly, f)
     except Exception:
         pass
 
@@ -241,6 +237,22 @@ else:
     })
 
 df_pred = df_pred.query("time >= @x_start and time <= @x_end")
+
+# Uložení kompletní sloučené historie + předpovědi do zálohy
+try:
+    with open("predpoved_zaloha.json", "w", encoding="utf-8") as f:
+        json.dump({
+            "time": df_pred.get("time").dt.strftime("%Y-%m-%dT%H:%M").tolist(),
+            "temperature_2m": df_pred.get("temp_pred").tolist(),
+            "relative_humidity_2m": df_pred.get("hum_pred").tolist(),
+            "precipitation": df_pred.get("rain_pred").tolist(),
+            "snowfall": df_pred.get("snow_pred").tolist(),
+            "wind_speed_10m": df_pred.get("wind_pred").tolist(),
+            "wind_direction_10m": df_pred.get("wdir_pred").tolist(),
+        }, f)
+except Exception:
+    pass
+
 df_pred = df_pred.assign(wb_pred=df_pred.apply(lambda r: calc_wet_bulb(float(r.get("temp_pred")), float(r.get("hum_pred"))), axis=1))
 
 
