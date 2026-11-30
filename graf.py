@@ -261,9 +261,6 @@ try:
 except Exception:
     pass
 
-except Exception:
-    pass
-
 
 if ski_temp is not None:
     ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=45, zorder=6, label=f"Skiareál ({ski_temp:.1f}°)")
