@@ -243,21 +243,30 @@ if not df_temp.empty:
             ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 8), textcoords="offset points", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=temp_color(val_pt))
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
+
 ski_temp = None
 try:
     ski_target = "http:" + "//" + ".".join(("ski-kubovka", "com")) + "/"
-    ao_url = "https:" + "//" + ".".join(("api", "allorigins", "win")) + "/get"
-    r_ski = requests.get(ao_url, params={"url": ski_target}, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
-    print("SKI PROXY STAV:", r_ski.status_code)
-    if r_ski.status_code == 200:
-        html_ski = r_ski.json().get("contents", "")
-        m_t = re.search(r"teplota-ico.{0,250}?(-?\d+(?:\.\d+|,\d+)?)\s*(?:°|&deg;)?\s*C", html_ski, re.DOTALL)
-        print("SKI NALEZENO:", m_t.group(1) if m_t else "nic")
-        if m_t:
-            ski_temp = float(m_t.group(1).replace(",", "."))
-except Exception as e_ski:
-    print("SKI CHYBA:", e_ski)
-
+    brany = (
+        ("https:" + "//" + ".".join(("api", "codetabs", "com")) + "/v1/proxy", {"quest": ski_target}, False),
+        ("https:" + "//" + ".".join(("corsproxy", "io")) + "/", {"url": ski_target}, False),
+        ("https:" + "//" + ".".join(("api", "allorigins", "win")) + "/get", {"url": ski_target}, True),
+    )
+    for b_url, b_params, is_json in brany:
+        try:
+            r_ski = requests.get(b_url, params=b_params, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+            print("SKI BRANA:", b_url, r_ski.status_code)
+            if r_ski.status_code == 200:
+                html_ski = r_ski.json().get("contents", "") if is_json else r_ski.text
+                m_t = re.search(r"teplota-ico.{0,250}?(-?\d+(?:\.\d+|,\d+)?)\s*(?:°|&deg;)?\s*C", html_ski, re.DOTALL)
+                print("SKI NALEZENO:", m_t.group(1) if m_t else "nic")
+                if m_t:
+                    ski_temp = float(m_t.group(1).replace(",", "."))
+                    break
+        except Exception as e_b:
+            print("SKI CHYBA BRANY:", e_b)
+except Exception:
+    pass
 
 
 if ski_temp is not None:
