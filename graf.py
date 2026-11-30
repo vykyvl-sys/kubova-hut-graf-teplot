@@ -449,7 +449,8 @@ ax3_wind.set_ylim(0, max(8.0, wind_max * 1.5))
 
 h3, l3 = ax3.get_legend_handles_labels()
 h4, l4 = ax3_wind.get_legend_handles_labels()
-ax3.legend(h3 + h4, l3 + l4, loc="upper left", ncol=2)
+ax3.legend(h3 + h4, l3 + l4, loc="lower left", bbox_to_anchor=(0.0, 1.01), ncol=4, frameon=False, fontsize=9)
+
 ax1.set_xlim(x_start, x_end)
 
 for ax in (ax1, ax2, ax3):
