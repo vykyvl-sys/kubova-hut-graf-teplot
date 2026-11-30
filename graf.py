@@ -247,17 +247,24 @@ ski_temp = None
 ski_hum = None
 try:
     ski_host = ".".join(("ski-kubovka", "com"))
-    ski_url = "http:" + "//" + ski_host + "/"
-    r_ski = requests.get(ski_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
-    if r_ski.status_code == 200:
-        m_t = re.search(r"(-?\d+(?:\.\d+|,\d+)?)\s*°C", r_ski.text)
-        m_h = re.search(r"(\d+(?:\.\d+|,\d+)?)\s*%", r_ski.text)
-        if m_t:
-            ski_temp = float(m_t.group(1).replace(",", "."))
-        if m_h:
-            ski_hum = float(m_h.group(1).replace(",", "."))
+    for sch in ("https:", "http:"):
+        try:
+            r_ski = requests.get(sch + "//" + ski_host + "/", headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+            if r_ski.status_code == 200 and "°C" in r_ski.text:
+                clean_txt = re.sub(r"<.+?>", " ", r_ski.text).replace("&nbsp;", " ")
+                m_t = re.search(r"(-?\d+(?:\.\d+|,\d+)?)\s*°C", clean_txt)
+                m_h = re.search(r"(\d+(?:\.\d+|,\d+)?)\s*%", clean_txt)
+                if m_t:
+                    ski_temp = float(m_t.group(1).replace(",", "."))
+                if m_h:
+                    ski_hum = float(m_h.group(1).replace(",", "."))
+                if ski_temp is not None:
+                    break
+        except Exception:
+            pass
 except Exception:
     pass
+
 
 if ski_temp is not None:
     ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=45, zorder=6, label=f"Skiareál ({ski_temp:.1f}°)")
