@@ -27,6 +27,16 @@ def get_item(seq, idx):
 def temp_color(val):
     return "#0044cc" if val < 0 else "#cc0000"
 
+def calc_wet_bulb(t_c, rh):
+    return (
+        t_c * math.atan(0.151977 * math.sqrt(rh + 8.313659))
+        + math.atan(t_c + rh)
+        - math.atan(rh - 1.676331)
+        + 0.00391838 * (rh ** 1.5) * math.atan(0.023101 * rh)
+        - 4.686035
+    )
+
+
 def wind_arrow(deg):
     smer_odkud = ("S", "SV", "V", "JV", "J", "JZ", "Z", "SZ")
     sipka_kam = ("↓", "↙", "←", "↖", "↑", "↗", "→", "↘")
@@ -112,6 +122,14 @@ df_wdir = pd.DataFrame(wind_dir_records).drop_duplicates("time").sort_values("ti
 import json
 import os
 import time
+
+df_wb_chmi = pd.DataFrame()
+if not df_temp.empty and not df_hum.empty:
+    df_th = pd.merge_asof(df_temp, df_hum, on="time", direction="nearest", tolerance=pd.Timedelta(minutes=15)).dropna()
+    if not df_th.empty:
+        df_th = df_th.assign(wb_chmi=df_th.apply(lambda r: calc_wet_bulb(float(r.get("temp_chmi")), float(r.get("hum_chmi"))), axis=1))
+        df_wb_chmi = df_th
+
 
 om_host = ".".join(("api", "open-meteo", "com"))
 om_url = proto + "/".join((om_host, "v1", "forecast"))
@@ -208,6 +226,9 @@ else:
 
 df_pred = df_pred.query("time >= @x_start")
 
+df_pred = df_pred.assign(wb_pred=df_pred.apply(lambda r: calc_wet_bulb(float(r.get("temp_pred")), float(r.get("hum_pred"))), axis=1))
+
+
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(15, 11), sharex=True, gridspec_kw={"height_ratios": (2.1, 1.1, 1.3)})
 
 # 1. panel: Teplota
@@ -223,6 +244,19 @@ ax1.axhspan(-60, 0, facecolor="#3399ff", alpha=0.08, zorder=0)
 ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď teploty", color="#ff7f0e", linestyle="--", marker="o", markersize=2.5)
 if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota", color="#1f77b4", linewidth=2.2)
+
+# Křivka mokrého teploměru (Wet-Bulb) + hranice zasněžování -2.8 °C
+ax1.plot(df_pred.get("time"), df_pred.get("wb_pred"), label="Mokrý teploměr (předpověď)", color="#00acc1", linestyle=":", linewidth=1.6)
+if not df_wb_chmi.empty:
+    ax1.plot(df_wb_chmi.get("time"), df_wb_chmi.get("wb_chmi"), label="Mokrý teploměr (skutečný)", color="#00838f", linestyle="-.", linewidth=1.8)
+    last_wb = df_wb_chmi.tail(1).squeeze()
+    v_wb = float(last_wb.get("wb_chmi"))
+    ax1.annotate(f"MT: {v_wb:.1f}°", xy=(last_wb.get("time"), v_wb), xytext=(7, -14), textcoords="offset points", ha="left", va="top", fontsize=10, fontweight="bold", color="#006064", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#00838f", alpha=0.9))
+
+ax1.axhline(-2.8, color="#00838f", linestyle="--", linewidth=1.2, alpha=0.85)
+ax1.text(x_start + pd.Timedelta(minutes=30), -2.65, "Zasněžování -2,8 °C", fontsize=8.5, fontweight="bold", color="#006064")
+ax1.fill_between(df_pred.get("time"), df_pred.get("wb_pred"), -2.8, where=(df_pred.get("wb_pred") <= -2.8), color="#00bcd4", alpha=0.14, interpolate=True)
+
 
 for _, row in df_pred.iterrows():
     t_pt = row.get("time")
