@@ -57,8 +57,9 @@
     function nactiGraf() {
       const img = document.getElementById("graf");
       const info = document.getElementById("cas");
-      // Načtení přímo z GitHub Pages bez omezení API limitu
-      img.src = "kubova_hut_teploty.png?v=" + Date.now();
+      const proto = "https:" + "//";
+      const rawHost = "raw." + "githubusercontent.com";
+      img.src = proto + rawHost + "/vykyvl-sys/kubova-hut-graf-teplot/main/kubova_hut_teploty.png?v=" + Date.now();
       const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
       info.textContent = "Obnoveno v " + ted + " • Auto-obnova každých 5 min";
     }
