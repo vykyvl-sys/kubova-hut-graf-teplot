@@ -1,6 +1,7 @@
 import datetime as dt
 import itertools
 import math
+import re
 import requests
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -242,6 +243,22 @@ if not df_temp.empty:
             ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 8), textcoords="offset points", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=temp_color(val_pt))
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
+ski_temp = None
+ski_hum = None
+try:
+    ski_host = ".".join(("ski-kubovka", "com"))
+    ski_url = "http:" + "//" + ski_host + "/"
+    r_ski = requests.get(ski_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+    if r_ski.status_code == 200:
+        m_t = re.search(r"(-?\d+(?:\.\d+|,\d+)?)\s*°C", r_ski.text)
+        m_h = re.search(r"(\d+(?:\.\d+|,\d+)?)\s*%", r_ski.text)
+        if m_t:
+            ski_temp = float(m_t.group(1).replace(",", "."))
+        if m_h:
+            ski_hum = float(m_h.group(1).replace(",", "."))
+except Exception:
+    pass
+
 if ski_temp is not None:
     ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=45, zorder=6, label=f"Skiareál ({ski_temp:.1f}°)")
     ax1.annotate(
