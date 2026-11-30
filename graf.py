@@ -194,17 +194,30 @@ if not hourly or not hourly.get("time"):
     except Exception:
         pass
 
-if (not hourly or not hourly.get("time")) and os.path.exists("predpoved_zaloha.json"):
-    with open("predpoved_zaloha.json", "r", encoding="utf-8") as f:
-        hourly = json.load(f)
+df_old = pd.DataFrame()
+if os.path.exists("predpoved_zaloha.json"):
+    try:
+        with open("predpoved_zaloha.json", "r", encoding="utf-8") as f:
+            old_h = json.load(f)
+        if old_h and old_h.get("time"):
+            t_old = pd.to_datetime(old_h.get("time"))
+            t_old = t_old.tz_localize("Europe/Prague") if t_old.tz is None else t_old.tz_convert("Europe/Prague")
+            df_old = pd.DataFrame({
+                "time": t_old,
+                "temp_pred": old_h.get("temperature_2m"),
+                "hum_pred": old_h.get("relative_humidity_2m"),
+                "rain_pred": old_h.get("precipitation"),
+                "snow_pred": old_h.get("snowfall"),
+                "wind_pred": old_h.get("wind_speed_10m"),
+                "wdir_pred": old_h.get("wind_direction_10m"),
+            })
+    except Exception:
+        pass
 
 if hourly and hourly.get("time"):
     t_series = pd.to_datetime(hourly.get("time"))
-    if t_series.tz is None:
-        t_series = t_series.tz_localize("Europe/Prague")
-    else:
-        t_series = t_series.tz_convert("Europe/Prague")
-    df_pred = pd.DataFrame({
+    t_series = t_series.tz_localize("Europe/Prague") if t_series.tz is None else t_series.tz_convert("Europe/Prague")
+    df_new = pd.DataFrame({
         "time": t_series,
         "temp_pred": hourly.get("temperature_2m"),
         "hum_pred": hourly.get("relative_humidity_2m"),
@@ -212,7 +225,10 @@ if hourly and hourly.get("time"):
         "snow_pred": hourly.get("snowfall"),
         "wind_pred": hourly.get("wind_speed_10m"),
         "wdir_pred": hourly.get("wind_direction_10m"),
-    }).query("time >= @x_start and time <= @x_end")
+    })
+    df_pred = pd.concat((df_old, df_new)).drop_duplicates("time", keep="last").sort_values("time") if not df_old.empty else df_new
+elif not df_old.empty:
+    df_pred = df_old
 else:
     df_pred = pd.DataFrame({
         "time": pd.date_range(x_start, x_end, freq="1h"),
@@ -224,8 +240,7 @@ else:
         "wdir_pred": 0.0,
     })
 
-df_pred = df_pred.query("time >= @x_start")
-
+df_pred = df_pred.query("time >= @x_start and time <= @x_end")
 df_pred = df_pred.assign(wb_pred=df_pred.apply(lambda r: calc_wet_bulb(float(r.get("temp_pred")), float(r.get("hum_pred"))), axis=1))
 
 
