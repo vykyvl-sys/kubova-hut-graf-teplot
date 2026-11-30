@@ -41,9 +41,6 @@
       cursor: pointer;
       font-size: 13px;
     }
-    button:hover {
-      background: #3a3a3a;
-    }
   </style>
 </head>
 <body>
@@ -57,12 +54,10 @@
     function nactiGraf() {
       const img = document.getElementById("graf");
       const info = document.getElementById("cas");
-            const proto = "https:" + "//";
-      const h = ["raw", "githubusercontent", "com"].join(".");
-      img.src = proto + h + "/vykyvl-sys/kubova-hut-graf-teplot/main/kubova_hut_teploty.png?v=" + Date.now();
-      info.textContent = "Obnoveno v " + ted + " • Auto-obnova každých 5 min";
+      img.src = "kubova_hut_teploty.png?v=" + Date.now();
+      const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+      info.textContent = "Obnoveno v " + ted;
     }
-
     nactiGraf();
     setInterval(nactiGraf, 300000);
   </script>
