@@ -22,7 +22,7 @@ jobs:
           python-version: '3.11'
       - run: pip install requests pandas matplotlib
       - run: python graf.py
-           - run: |
+      - run: |
           cp kubova_hut_teploty.png /tmp/novy_graf.png
           git fetch origin main
           git reset --hard origin/main
@@ -32,4 +32,3 @@ jobs:
           git add kubova_hut_teploty.png
           git commit -m "Aktualizace grafu" || exit 0
           git push
-
