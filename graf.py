@@ -354,7 +354,7 @@ if ski_temp is not None:
         wb_skola = calc_wet_bulb(float(ski_temp), float(ski_hum))
         popis_skola += f" • {ski_hum:.0f} % (MT {wb_skola:.1f} °C)"
     ax1.text(
-        0.99, 0.83, popis_skola,
+        0.99, 0.865, popis_skola,
         transform=ax1.transAxes,
         ha="right", va="top",
         fontsize=10, fontweight="bold",
