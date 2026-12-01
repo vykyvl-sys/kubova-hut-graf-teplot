@@ -348,23 +348,20 @@ if not df_temp.empty:
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 if ski_temp is not None:
-    ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=45, zorder=6, label=f"Škola ({ski_temp:.1f}°)")
-    popis_skola = f"Škola: {ski_temp:.1f}°"
+    ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=48, zorder=6, label=f"Škola ({ski_temp:.1f}°)")
+    popis_skola = f"Škola: {ski_temp:.1f} °C"
     if ski_hum is not None:
         wb_skola = calc_wet_bulb(float(ski_temp), float(ski_hum))
-        popis_skola += f" (MT {wb_skola:.1f}°)"
-    ax1.annotate(
-        popis_skola,
-        xy=(now_local, ski_temp),
-        xytext=(7, -14),
-        textcoords="offset points",
-        ha="left",
-        va="top",
-        fontsize=10.5,
-        fontweight="bold",
-        color=temp_color(ski_temp),
-        bbox=dict(boxstyle="round,pad=0.22", fc="#fff8f8", ec="#d62728", lw=1.2, alpha=0.92),
+        popis_skola += f" • {ski_hum:.0f} % (MT {wb_skola:.1f} °C)"
+    ax1.text(
+        0.99, 0.83, popis_skola,
+        transform=ax1.transAxes,
+        ha="right", va="top",
+        fontsize=10, fontweight="bold",
+        color="#b71c1c",
+        bbox=dict(boxstyle="round,pad=0.3", fc="#ffebee", ec="#d62728", lw=1.3, alpha=0.92),
     )
+
 
 
 ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
