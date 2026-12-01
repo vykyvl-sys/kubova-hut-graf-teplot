@@ -9,13 +9,13 @@
   <style>
     body {
       margin: 0;
-      padding: 10px;
+      padding: 8px;
       background-color: #121212;
-      color: #e0e0e0;
-      font-family: system-ui, -apple-system, sans-serif;
       display: flex;
-      flex-direction: column;
+      justify-content: center;
       align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
     }
     img {
       max-width: 100%;
@@ -24,48 +24,13 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
       background: #ffffff;
     }
-    .bar {
-      margin-top: 12px;
-      margin-bottom: 20px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      align-items: center;
-      font-size: 14px;
-      color: #bdbdbd;
-    }
-    a.btn {
-      display: inline-block;
-      background: #2c2c2c;
-      color: #ffffff;
-      border: 1px solid #555555;
-      border-radius: 8px;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: bold;
-      text-decoration: none;
-    }
   </style>
 </head>
 <body>
   <img id="graf" alt="Graf počasí Kubova Huť">
-  <div class="bar">
-    <span id="cas">Načítání grafu…</span>
-    <a class="btn" id="gh-btn" target="_blank">Nový výpočet ↗</a>
-  </div>
-
   <script>
-    const proto = "https:" + "//";
-    const gh = ["github", "com"].join(".");
-    document.getElementById("gh-btn").setAttribute("href", proto + gh + "/vykyvl-sys/kubova-hut-graf-teplot/actions");
-
     function nactiGraf() {
-      const img = document.getElementById("graf");
-      const info = document.getElementById("cas");
-      img.src = "kubova_hut_teploty.png?v=" + Date.now();
-      const ted = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-      info.textContent = "Zobrazeno v " + ted;
+      document.getElementById("graf").src = "kubova_hut_teploty.png?v=" + Date.now();
     }
     nactiGraf();
     setInterval(nactiGraf, 300000);
