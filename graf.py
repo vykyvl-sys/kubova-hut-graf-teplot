@@ -119,6 +119,21 @@ df_snow_cm = pd.DataFrame(snow_depth_records).drop_duplicates("time").sort_value
 df_wind = pd.DataFrame(wind_spd_records).drop_duplicates("time").sort_values("time") if wind_spd_records else pd.DataFrame()
 df_wdir = pd.DataFrame(wind_dir_records).drop_duplicates("time").sort_values("time") if wind_dir_records else pd.DataFrame()
 
+ski_temp = None
+ski_hum = None
+try:
+    cf_host = ".".join(("kubovka-proxy", "vykyvl", "workers", "dev"))
+    cf_url = "https:" + "//" + cf_host + "/"
+    r_cf = requests.get(cf_url, timeout=15)
+    print("SKOLA CF STAV:", r_cf.status_code, r_cf.text)
+    if r_cf.status_code == 200:
+        d_cf = r_cf.json()
+        ski_temp = d_cf.get("temp")
+        ski_hum = d_cf.get("hum")
+except Exception as e_cf:
+    print("SKOLA CF CHYBA:", e_cf)
+
+
 import json
 import os
 import time
@@ -332,6 +347,24 @@ if not df_temp.empty:
             ax1.annotate(f"{val_pt:.1f}°", xy=(t_pt, val_pt), xytext=(0, 8), textcoords="offset points", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=temp_color(val_pt))
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
+if ski_temp is not None:
+    ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=45, zorder=6, label=f"Škola ({ski_temp:.1f}°)")
+    popis_skola = f"Škola: {ski_temp:.1f}°"
+    if ski_hum is not None:
+        wb_skola = calc_wet_bulb(float(ski_temp), float(ski_hum))
+        popis_skola += f" (MT {wb_skola:.1f}°)"
+    ax1.annotate(
+        popis_skola,
+        xy=(now_local, ski_temp),
+        xytext=(7, -14),
+        textcoords="offset points",
+        ha="left",
+        va="top",
+        fontsize=10.5,
+        fontweight="bold",
+        color=temp_color(ski_temp),
+        bbox=dict(boxstyle="round,pad=0.22", fc="#fff8f8", ec="#d62728", lw=1.2, alpha=0.92),
+    )
 
 
 ax1.axhline(0, color="#333333", linewidth=1.0, alpha=0.6)
