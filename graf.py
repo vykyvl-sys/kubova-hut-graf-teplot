@@ -348,7 +348,7 @@ if not df_temp.empty:
 
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 if ski_temp is not None:
-    ax1.scatter((now_local,), (ski_temp,), color="#d62728", marker="D", s=48, zorder=6, label=f"Škola ({ski_temp:.1f}°)")
+    
     popis_skola = f"Škola: {ski_temp:.1f} °C"
     if ski_hum is not None:
         wb_skola = calc_wet_bulb(float(ski_temp), float(ski_hum))
