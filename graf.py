@@ -349,7 +349,7 @@ if not df_temp.empty:
 ax1.axvline(now_local, color="red", linestyle=":", linewidth=1.8, label="Teď")
 if ski_temp is not None:
     
-    popis_skola = f"Škola: {ski_temp:.1f} °C"
+    popis_skola = f"Teplota Škola: {ski_temp:.1f} °C"
     if ski_hum is not None:
         wb_skola = calc_wet_bulb(float(ski_temp), float(ski_hum))
         popis_skola += f" • {ski_hum:.0f} % (MT {wb_skola:.1f} °C)"
