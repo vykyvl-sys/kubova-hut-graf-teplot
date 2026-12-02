@@ -297,24 +297,24 @@ if not df_wb_chmi.empty:
 
 ax1.axhline(-2.8, color="#00838f", linestyle="--", linewidth=1.2, alpha=0.85)
 ax1.text(x_start + pd.Timedelta(minutes=30), -2.65, "Zasněžování -2,8 °C", fontsize=8.5, fontweight="bold", color="#006064")
-ax1.fill_between(df_pred.get("time"), df_pred.get("wb_pred"), -2.8, where=(df_pred.get("wb_pred") <= -2.8), color="#00bcd4", alpha=0.14, interpolate=True)
+ax1.fill_between(df_pred.get("time"), df_pred.get("wb_pred"), -3, where=(df_pred.get("wb_pred") <= -3), color="#00bcd4", alpha=0.14, interpolate=True)
 
 # Výpočet počtu hodin pro zasněžování v předpovědi (od teď dopředu)
 df_fut = df_pred.query("time >= @now_local")
-hodiny_celkem = int((df_fut.get("wb_pred") <= -2.8).sum())
+hodiny_celkem = int((df_fut.get("wb_pred") <= -3).sum())
 
 nejblizsi_okno = 0
 aktualni_rada = 0
 uz_zacalo = False
 for val_wb in df_fut.get("wb_pred"):
-    if float(val_wb) <= -2.8:
+    if float(val_wb) <= -3:
         aktualni_rada += 1
         uz_zacalo = True
     elif uz_zacalo:
         break
 nejblizsi_okno = aktualni_rada
 
-text_snih = f"Zasněžování (≤ -2,8 °C): {hodiny_celkem} h"
+text_snih = f"Zasněžování (≤ -3 °C): {hodiny_celkem} h"
 if nejblizsi_okno > 0:
     text_snih += f" (nejbližší: {nejblizsi_okno} h v kuse)"
 
