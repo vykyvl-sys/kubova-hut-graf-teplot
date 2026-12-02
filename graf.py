@@ -287,7 +287,7 @@ ax1.plot(df_pred.get("time"), df_pred.get("temp_pred"), label="Předpověď tepl
 if not df_temp.empty:
     ax1.plot(df_temp.get("time"), df_temp.get("temp_chmi"), label="Skutečná teplota", color="#1f77b4", linewidth=2.2)
 
-# Křivka mokrého teploměru (Wet-Bulb) + hranice zasněžování -2.8 °C
+# Křivka mokrého teploměru (Wet-Bulb) + hranice zasněžování -3 °C
 ax1.plot(df_pred.get("time"), df_pred.get("wb_pred"), label="Mokrý teploměr (předpověď)", color="#00acc1", linestyle=":", linewidth=1.6)
 if not df_wb_chmi.empty:
     ax1.plot(df_wb_chmi.get("time"), df_wb_chmi.get("wb_chmi"), label="Mokrý teploměr (skutečný)", color="#00838f", linestyle="-.", linewidth=1.8)
@@ -295,7 +295,7 @@ if not df_wb_chmi.empty:
     v_wb = float(last_wb.get("wb_chmi"))
     ax1.annotate(f"MT: {v_wb:.1f}°", xy=(last_wb.get("time"), v_wb), xytext=(7, -14), textcoords="offset points", ha="left", va="top", fontsize=10, fontweight="bold", color="#006064", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#00838f", alpha=0.9))
 
-ax1.axhline(-2.8, color="#00838f", linestyle="--", linewidth=1.2, alpha=0.85)
+ax1.axhline(-3, color="#00838f", linestyle="--", linewidth=1.2, alpha=0.85)
 ax1.text(x_start + pd.Timedelta(minutes=30), -2.65, "Zasněžování -2,8 °C", fontsize=8.5, fontweight="bold", color="#006064")
 ax1.fill_between(df_pred.get("time"), df_pred.get("wb_pred"), -3, where=(df_pred.get("wb_pred") <= -3), color="#00bcd4", alpha=0.14, interpolate=True)
 
