@@ -154,7 +154,7 @@ om_params = {
     "hourly": "temperature_2m,relative_humidity_2m,precipitation,snowfall,wind_speed_10m,wind_direction_10m",
     "wind_speed_unit": "ms",
     "past_hours": 48,
-    "forecast_hours": 72,
+    "forecast_hours": 240,
     "timezone": "Europe/Prague",
 }
 headers = {"User-Agent": "KubovaHutGraf/1.0"}
